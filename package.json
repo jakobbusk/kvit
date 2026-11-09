@@ -1,0 +1,15 @@
+{
+  "name": "receiptly",
+  "private": true,
+  "description": "Receiptly – digital opbevaring af kvitteringer og garantier",
+  "scripts": {
+    "setup": "npm install && npm --prefix app install && npm --prefix functions install",
+    "app": "npm --prefix app start",
+    "emulators": "firebase emulators:start --project demo-receiptly --import=./emulator-data --export-on-exit=./emulator-data",
+    "deploy:rules": "firebase deploy --only firestore:rules,storage",
+    "deploy:functions": "firebase deploy --only functions"
+  },
+  "devDependencies": {
+    "firebase-tools": "^15.35.0"
+  }
+}

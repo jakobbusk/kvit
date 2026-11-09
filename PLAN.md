@@ -1,0 +1,131 @@
+# Receiptly – plan for prototypen
+
+Receiptly samler en husstands kvitteringer ét sted og holder styr på garanti- og reklamationsfrister.
+Prototypen bygges én funktion ad gangen, så hver fase kan demonstreres og testes med brugere
+(Build–Measure–Learn) før den næste.
+
+## Beslutninger
+
+| Område | Valg | Begrundelse |
+|---|---|---|
+| App | React Native med Expo, JavaScript, React Navigation | Samme stack som kursets øvelser |
+| Kørsel | Expo Go under udvikling og demo | Ingen build eller Apple-konto nødvendig. Lokale notifikationer virker i Expo Go |
+| Login | Firebase Auth (email/password) | Kursets øvelse 4 |
+| Data | Cloud Firestore | Realtidsopdatering, når et andet husstandsmedlem tilføjer en kvittering |
+| Filer | Firebase Storage (billeder og PDF) | Kvitteringen gemmes som original |
+| Server | Firebase Cloud Functions | Holder Claude- og Stripe-nøgler væk fra appen, tjekker login automatisk og modtager Stripe-webhooks |
+| AI | Claude (Anthropic) via Functions | Læser billede/PDF direkte og svarer ud fra egne data |
+| Betaling | Stripe Payment Link (sandkasse) + webhook | Kursets øvelse 11, udvidet med webhook, så premium låses op automatisk |
+| Styling | `src/styles/theme.js` + separate stylesheets | Krav fra opgaverne |
+
+**OBS – Blaze-plan:** Cloud Functions og nye Storage-buckets kræver Firebase Blaze (betalingskort,
+men gratis kvote dækker en prototype). Under udvikling kører alt i Firebase Emulator Suite uden
+omkostninger.
+
+## Datamodel (Firestore)
+
+```
+users/{uid}
+  name, email, householdId, notifyHour (fx 9), createdAt
+
+households/{householdId}
+  name, ownerId, memberIds[], inviteCode, premium: bool, stripeCustomerId
+
+households/{householdId}/receipts/{receiptId}
+  title            "MacBook Air 13\""
+  store            "Elgiganten"
+  purchaseDate     Timestamp
+  amount, currency 8999, "DKK"
+  category         "Elektronik" | "Hvidevarer" | "Tøj" | "Møbler" | "Andet" ...
+  warrantyMonths   24   (reklamationsret, default 24 i DK)
+  extraWarrantyMonths 12 (producentgaranti, AI-forslag)
+  expiresAt        Timestamp (beregnet: senest udløbende frist)
+  fileUrl, filePath, fileType ("image" | "pdf")
+  notes
+  aiSuggested: bool, addedBy: uid, createdAt
+```
+
+Security rules: kun brugere i `memberIds` kan læse og skrive en husstands kvitteringer og filer.
+Feltet `premium` kan kun sættes af serveren (Stripe-webhooken).
+
+## Skærme
+
+Fanebjælke: **Forside · Kvitteringer · + Tilføj · Frister · Profil**
+
+| # | Skærm | Indhold |
+|---|---|---|
+| 1 | Login / Opret konto | Email og password. Ny bruger får automatisk en husstand |
+| 2 | Forside | Seneste kvitteringer og de næste frister |
+| 3 | Kvitteringer | Liste med søgning (titel, butik, kategori, beløb, dato) og kategorifilter |
+| 4 | Tilføj | Tag billede (`expo-image-picker`/`expo-camera`) eller vælg fil (`expo-document-picker`) |
+| 5 | Bekræft | AI-udfyldte felter, som brugeren retter og gemmer |
+| 6 | Detalje | Billede/PDF, felter, frister, redigér, slet og del (Share Sheet) |
+| 7 | Frister | Kvitteringer sorteret efter udløb: udløber snart / aktive / udløbet |
+| 8 | Spørg Receiptly (premium) | Chat: "Hvornår udløber garantien på min MacBook?" |
+| 9 | Profil & husstand | Invitationskode, medlemmer, tidspunkt for påmindelser, log ud |
+| 10 | Premium | Fordele og knappen "Abonnér", der åbner Stripe |
+
+## Faser
+
+Hver fase slutter med noget, der kan vises og testes.
+
+**Fase 0 – Opsætning**
+- Expo-projekt i `app/`, Functions i `functions/`, `firebase.json` med emulatorer
+- Mappestruktur: `screens/`, `components/`, `services/`, `context/`, `styles/`
+- `.env` + `.gitignore` (ingen nøgler i git), README, public GitHub-repo
+
+**Fase 1 – Login og husstand**
+- Opret konto, log ind, forbliv logget ind (AsyncStorage-persistens)
+- Ved første login oprettes `users/{uid}` og en husstand
+- Navigation: auth-stack → fanebjælke
+
+**Fase 2 – Kvitteringer (uden AI)**
+- Tilføj via kamera eller fil, upload til Storage, udfyld felter manuelt
+- Liste, detalje, redigér, slet. Fristen beregnes ud fra købsdato + måneder
+- Forsiden viser seneste kvitteringer og næste frister
+
+**Fase 3 – Søgning**
+- Søgefelt og kategorifilter på listen. Filtreringen sker i appen, hvilket er nok til en husstands datamængde
+
+**Fase 4 – Frister og påmindelser**
+- Frister-skærm sorteret efter udløb
+- Lokale notifikationer (`expo-notifications`) 30 og 7 dage før udløb, på brugerens valgte tidspunkt.
+  Bilagsmatch-testen viste, at faste tidspunkter ikke passer alle
+- Et tryk på notifikationen åbner kvitteringen
+
+**Fase 5 – AI udfylder kvitteringen**
+- Callable function `extractReceipt(filePath)` henter filen fra Storage og sender den til Claude
+- Svaret er struktureret JSON: titel, butik, dato, beløb, kategori og forslag til producentgaranti
+- Brugeren ser forslaget på Bekræft-skærmen og retter før gem. AI'en gemmer aldrig selv
+- Log tid og token-forbrug pr. kvittering, så budgettet bygger på rigtige tal
+
+**Fase 6 – Husstandsdeling**
+- Invitationskode på Profil. Callable function `joinHousehold(code)` tilføjer brugeren
+- Kvitteringer opdateres live hos alle medlemmer
+
+**Fase 7 – Stripe premium**
+- Payment Link i sandkasse åbnes med `?client_reference_id={householdId}`
+- HTTP-function `stripeWebhook` sætter `premium: true` ved `checkout.session.completed` og
+  `false` ved `customer.subscription.deleted`
+- Appen lytter på husstanden og låser premium op uden genstart
+
+**Fase 8 – Spørg Receiptly (premium)**
+- Callable function `askReceipts(question)` tjekker premium på serveren og sender husstandens
+  kvitteringsdata (ikke billeder) og spørgsmålet til Claude
+- Guardrails (øvelse 10): system-prompten svarer kun om egne kvitteringer, frister og
+  dansk reklamationsret, og svaret henviser til de kvitteringer, det bygger på
+- Chat-UI med `react-native-gifted-chat` eller en simpel egen liste
+
+## Kobling til rapporten
+
+- **Hypotesetest:** hver fase kan testes med tænke-højt-test. Mål fx tid fra foto til gemt
+  kvittering, eller om brugeren finder en given garanti, og log resultaterne løbende.
+- **Traction:** antal oprettede konti, kvitteringer og Stripe-sandkassebetalinger kan tælles i Firebase og Stripe.
+- **Budget:** Blaze-forbrug, Claude-pris pr. kvittering (fra fase 5-loggen), Stripe-gebyrer og
+  Apple/Google-udviklerkonti ved lancering.
+
+## Uden for prototypen (beskrives, bygges ikke)
+
+- Push fra serveren (kræver development build) – lokale notifikationer dækker behovet nu
+- Automatisk import fra e-Boks, mail eller kortdata
+- Login med Apple/Google

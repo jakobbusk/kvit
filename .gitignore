@@ -1,0 +1,28 @@
+# Afhængigheder
+node_modules/
+
+# Hemmeligheder – må ALDRIG i git (Firebase-config, Claude- og Stripe-nøgler)
+.env
+.env.*
+!.env.example
+*.secret.local
+functions/.secret.local
+functions/.env*
+!functions/.env.example
+
+# Firebase
+.firebase/
+firebase-debug.log
+firebase-debug.*.log
+firestore-debug.log
+storage-debug.log
+ui-debug.log
+emulator-data/
+
+# macOS
+.DS_Store
+
+# AI-værktøjers filer (Claude Code m.fl.) – holdes ude af repoet
+.claude/
+CLAUDE.md
+AGENTS.md
