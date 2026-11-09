@@ -1,6 +1,6 @@
 rules_version = '2';
 
-// Sikkerhedsregler for Receiptly. Datamodellen er beskrevet i PLAN.md.
+// Sikkerhedsregler for Kvit. Datamodellen er beskrevet i PLAN.md.
 // Grundprincip: kun medlemmer af en husstand kan se og ændre dens kvitteringer.
 // Felter som premium og memberIds sættes kun af Cloud Functions (Admin SDK går uden om reglerne).
 service cloud.firestore {

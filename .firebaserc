@@ -2,6 +2,6 @@
   "projects": {
     "default": "kvit-appen",
     "prod": "kvit-appen",
-    "demo": "demo-receiptly"
+    "demo": "demo-kvit-appen"
   }
 }

@@ -1,6 +1,6 @@
-# Receiptly – plan for prototypen
+# Kvit – plan for prototypen
 
-Receiptly samler en husstands kvitteringer ét sted og holder styr på garanti- og reklamationsfrister.
+Kvit samler en husstands kvitteringer ét sted og holder styr på garanti- og reklamationsfrister.
 Prototypen bygges én funktion ad gangen, så hver fase kan demonstreres og testes med brugere
 (Build–Measure–Learn) før den næste.
 
@@ -61,7 +61,7 @@ Fanebjælke: **Forside · Kvitteringer · + Tilføj · Frister · Profil**
 | 5 | Bekræft | AI-udfyldte felter, som brugeren retter og gemmer |
 | 6 | Detalje | Billede/PDF, felter, frister, redigér, slet og del (Share Sheet) |
 | 7 | Frister | Kvitteringer sorteret efter udløb: udløber snart / aktive / udløbet |
-| 8 | Spørg Receiptly (premium) | Chat: "Hvornår udløber garantien på min MacBook?" |
+| 8 | Spørg Kvit (premium) | Chat: "Hvornår udløber garantien på min MacBook?" |
 | 9 | Profil & husstand | Invitationskode, medlemmer, tidspunkt for påmindelser, log ud |
 | 10 | Premium | Fordele og knappen "Abonnér", der åbner Stripe |
 
@@ -109,7 +109,7 @@ Hver fase slutter med noget, der kan vises og testes.
   `false` ved `customer.subscription.deleted`
 - Appen lytter på husstanden og låser premium op uden genstart
 
-**Fase 8 – Spørg Receiptly (premium)**
+**Fase 8 – Spørg Kvit (premium)**
 - Callable function `askReceipts(question)` tjekker premium på serveren og sender husstandens
   kvitteringsdata (ikke billeder) og spørgsmålet til Claude
 - Guardrails (øvelse 10): system-prompten svarer kun om egne kvitteringer, frister og

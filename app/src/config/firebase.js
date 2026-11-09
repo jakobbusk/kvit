@@ -30,10 +30,10 @@ const useEmulators = process.env.EXPO_PUBLIC_USE_EMULATORS === 'true';
 // Telefonen i Expo Go skal bruge computerens IP på det lokale netværk, ikke "localhost".
 const emulatorHost = process.env.EXPO_PUBLIC_EMULATOR_HOST || 'localhost';
 
-// Emulatorerne kører på demo-projektet "demo-receiptly" (se package.json → "emulators"),
+// Emulatorerne kører på demo-projektet "demo-kvit-appen" (se package.json → "emulators"),
 // så appen skal bruge samme projekt-id, ellers rammer den forkerte data og Functions-adresser.
 // Et "demo-" projekt kan aldrig ramme det rigtige Firebase-projekt ved en fejl.
-const EMULATOR_PROJECT_ID = 'demo-receiptly';
+const EMULATOR_PROJECT_ID = 'demo-kvit-appen';
 const activeConfig = useEmulators
   ? {
       ...firebaseConfig,

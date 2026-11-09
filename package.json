@@ -1,7 +1,7 @@
 {
-  "name": "receiptly",
+  "name": "kvit-appen",
   "private": true,
-  "description": "Receiptly – digital opbevaring af kvitteringer og garantier",
+  "description": "Kvit – digital opbevaring af kvitteringer og garantier",
   "scripts": {
     "setup": "npm install && npm --prefix app install && npm --prefix functions install",
     "app": "npm --prefix app start",

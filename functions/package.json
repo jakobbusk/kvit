@@ -1,6 +1,6 @@
 {
-  "name": "receiptly-functions",
-  "description": "Cloud Functions til Receiptly (AI, Stripe, husstande)",
+  "name": "kvit-appen-functions",
+  "description": "Cloud Functions til Kvit (AI, Stripe, husstande)",
   "private": true,
   "main": "index.js",
   "engines": {

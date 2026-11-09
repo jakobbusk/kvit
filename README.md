@@ -1,6 +1,6 @@
-# Receiptly
+# Kvit
 
-Receiptly samler en husstands kvitteringer ét sted og holder styr på garanti- og reklamationsfrister.
+Kvit samler en husstands kvitteringer ét sted og holder styr på garanti- og reklamationsfrister.
 Brugeren tager et billede af kvitteringen, AI udfylder felterne, og appen minder om fristerne, før de udløber.
 
 Udviklet som eksamensprojekt i *Innovation og ny teknologi* (CBS, E26). Plan og faser: [PLAN.md](PLAN.md).
@@ -85,4 +85,4 @@ Claude- og Stripe-nøgler gemmes som Firebase Secrets og bruges kun i `functions
 | Fase 5 – AI udfylder kvittering | |
 | Fase 6 – husstandsdeling | |
 | Fase 7 – Stripe premium | |
-| Fase 8 – Spørg Receiptly | |
+| Fase 8 – Spørg Kvit | |
