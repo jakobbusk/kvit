@@ -1,18 +1,21 @@
 rules_version = '2';
 
-// Kvitteringsfiler ligger under households/{householdId}/receipts/{fil}.
+// Kvitteringsfiler ligger under husstande/{husstandId}/kvitteringer/{fil}.
 // Kun medlemmer af husstanden kan læse og uploade, og kun billeder og PDF under 15 MB.
+// firestore.get() kræver, at Storage' servicekonto har IAM-rollen
+// roles/firebaserules.firestoreServiceAgent. Firebase CLI spørger om den ved deploy
+// (kun når filen er ændret, og kun i en interaktiv terminal) – svar Y.
 service firebase.storage {
   match /b/{bucket}/o {
 
-    function isMember(householdId) {
+    function er_medlem(husstandId) {
       return request.auth != null
-        && request.auth.uid in firestore.get(/databases/(default)/documents/households/$(householdId)).data.memberIds;
+        && request.auth.uid in firestore.get(/databases/(default)/documents/husstande/$(husstandId)).data.medlemmer;
     }
 
-    match /households/{householdId}/receipts/{fileName} {
-      allow read, delete: if isMember(householdId);
-      allow create, update: if isMember(householdId)
+    match /husstande/{husstandId}/kvitteringer/{filnavn} {
+      allow read, delete: if er_medlem(husstandId);
+      allow create, update: if er_medlem(husstandId)
         && request.resource.size < 15 * 1024 * 1024
         && (request.resource.contentType.matches('image/.*')
             || request.resource.contentType == 'application/pdf');

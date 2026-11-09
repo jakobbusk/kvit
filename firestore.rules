@@ -2,46 +2,46 @@ rules_version = '2';
 
 // Sikkerhedsregler for Kvit. Datamodellen er beskrevet i PLAN.md.
 // Grundprincip: kun medlemmer af en husstand kan se og ændre dens kvitteringer.
-// Felter som premium og memberIds sættes kun af Cloud Functions (Admin SDK går uden om reglerne).
+// Felter som premium og medlemmer sættes kun af Cloud Functions (Admin SDK går uden om reglerne).
 service cloud.firestore {
   match /databases/{database}/documents {
 
-    function signedIn() {
+    function logget_ind() {
       return request.auth != null;
     }
 
-    function isMember(householdId) {
-      return signedIn()
-        && request.auth.uid in get(/databases/$(database)/documents/households/$(householdId)).data.memberIds;
+    function er_medlem(husstandId) {
+      return logget_ind()
+        && request.auth.uid in get(/databases/$(database)/documents/husstande/$(husstandId)).data.medlemmer;
     }
 
-    // Brugerprofil: kun brugeren selv. householdId kan sættes ved oprettelse til en husstand,
+    // Brugerprofil: kun brugeren selv. husstandId kan sættes ved oprettelse til en husstand,
     // brugeren selv ejer (oprettes i samme batch), men skiftes derefter kun via Functions.
-    match /users/{uid} {
-      allow read: if signedIn() && request.auth.uid == uid;
-      allow create: if signedIn() && request.auth.uid == uid
-        && getAfter(/databases/$(database)/documents/households/$(request.resource.data.householdId)).data.ownerId == uid;
-      allow update: if signedIn() && request.auth.uid == uid
-        && request.resource.data.householdId == resource.data.householdId;
+    match /brugere/{uid} {
+      allow read: if logget_ind() && request.auth.uid == uid;
+      allow create: if logget_ind() && request.auth.uid == uid
+        && getAfter(/databases/$(database)/documents/husstande/$(request.resource.data.husstandId)).data.ejerId == uid;
+      allow update: if logget_ind() && request.auth.uid == uid
+        && request.resource.data.husstandId == resource.data.husstandId;
     }
 
-    match /households/{householdId} {
-      allow read: if isMember(householdId);
+    match /husstande/{husstandId} {
+      allow read: if er_medlem(husstandId);
       // En ny bruger opretter sin egen husstand, med sig selv som eneste medlem og uden premium.
-      allow create: if signedIn()
-        && request.resource.data.ownerId == request.auth.uid
-        && request.resource.data.memberIds == [request.auth.uid]
+      allow create: if logget_ind()
+        && request.resource.data.ejerId == request.auth.uid
+        && request.resource.data.medlemmer == [request.auth.uid]
         && request.resource.data.premium == false;
       // Medlemmer må kun omdøbe husstanden.
-      allow update: if isMember(householdId)
-        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['name']);
+      allow update: if er_medlem(husstandId)
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['navn']);
 
-      match /receipts/{receiptId} {
-        allow read, delete: if isMember(householdId);
-        allow create: if isMember(householdId)
-          && request.resource.data.addedBy == request.auth.uid;
-        allow update: if isMember(householdId)
-          && request.resource.data.addedBy == resource.data.addedBy;
+      match /kvitteringer/{kvitteringId} {
+        allow read, delete: if er_medlem(husstandId);
+        allow create: if er_medlem(husstandId)
+          && request.resource.data.tilfoejetAf == request.auth.uid;
+        allow update: if er_medlem(husstandId)
+          && request.resource.data.tilfoejetAf == resource.data.tilfoejetAf;
       }
     }
   }

@@ -1,10 +1,11 @@
-// Kvit Cloud Functions.
+// functions/index.js
+// Kvits Cloud Functions.
 // Her ligger alt, der kræver hemmelige nøgler (Claude, Stripe) eller ikke må styres af appen selv
 // (fx at sætte en husstand til premium). Functions kommer til fase for fase, se PLAN.md:
-//   fase 5: extractReceipt   – Claude læser kvitteringen
-//   fase 6: joinHousehold    – tilmeld husstand med invitationskode
-//   fase 7: stripeWebhook    – Stripe låser premium op
-//   fase 8: askReceipts      – spørg Kvit (premium)
+//   fase 5: laesKvittering    – Claude læser kvitteringen
+//   fase 6: tilmeldHusstand   – tilmeld husstand med invitationskode
+//   fase 7: stripeWebhook     – Stripe låser premium op
+//   fase 8: spoergKvit        – spørg Kvit (premium)
 const { setGlobalOptions } = require('firebase-functions/options');
 const { onCall, HttpsError } = require('firebase-functions/https');
 const { initializeApp } = require('firebase-admin/app');

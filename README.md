@@ -9,26 +9,26 @@ Udviklet som eksamensprojekt i *Innovation og ny teknologi* (CBS, E26). Plan og 
 
 ## Teknologi
 
-- **App:** React Native med Expo (JavaScript), React Navigation
+- **App:** React Native med Expo (JavaScript), React Navigation (native stack + faner)
 - **Backend:** Firebase – Authentication, Cloud Firestore, Cloud Storage, Cloud Functions
 - **AI:** Claude (Anthropic), kaldt fra Cloud Functions, så nøglen aldrig ligger i appen
 - **Betaling:** Stripe Payment Link (sandkasse) + webhook
+- **Design:** Webits' design-system (mint/ink, IBM Plex Serif/Sans via `@expo-google-fonts`)
+
+Koden er skrevet på dansk (æ/ø/å skrives ae/oe/aa i navne), også felterne i databasen.
 
 ## Mappestruktur
 
 ```
-app/                 Expo-appen
-  App.js
-  src/
-    config/          Firebase-opsætning
-    navigation/      Navigatorer (stack + fanebjælke)
-    screens/         Skærme
-    components/      Genbrugelige komponenter
-    services/        Kald til Firebase og Functions
-    context/         Delt tilstand (login, husstand)
-    styles/          theme.js og fælles styles
-    utils/           Hjælpefunktioner (fx beregning af frister)
-functions/           Cloud Functions (AI, Stripe, husstande)
+app/                       Expo-appen
+  App.js                   fonte, BrugerProvider og navigation (log ind / faner)
+  context/BrugerContext.js delt state: indlogget bruger, profil og husstand
+  services/firebase.js     forbindelsen til Firebase
+  services/bruger.js       login, konto og husstand
+  screens/                 én fil pr. skærm
+  styles/theme.js          design-tokens (farver, fonte, afstande)
+  styles/styles.js         al styling
+functions/                 Cloud Functions (AI, Stripe, husstande)
 firestore.rules      Sikkerhedsregler for databasen
 storage.rules        Sikkerhedsregler for filer
 firebase.json        Firebase- og emulatoropsætning
@@ -36,7 +36,7 @@ firebase.json        Firebase- og emulatoropsætning
 
 ## Kom i gang
 
-Kræver Node 22+, Java 21+ (til Firebase-emulatorerne) og Expo Go på telefonen.
+Kræver Node 22+ og Expo Go på telefonen.
 
 1. Installér afhængigheder:
 
@@ -44,29 +44,35 @@ Kræver Node 22+, Java 21+ (til Firebase-emulatorerne) og Expo Go på telefonen.
    npm run setup
    ```
 
-2. Opret `app/.env` ud fra eksemplet, og sæt `EXPO_PUBLIC_EMULATOR_HOST` til computerens IP:
+2. Opret `app/.env` ud fra eksemplet, og indsæt API-nøglen fra Firebase-projektet `kvit-appen`:
 
    ```bash
    cp app/.env.example app/.env
    ```
 
    ```bash
-   ipconfig getifaddr en0
+   npx firebase apps:sdkconfig WEB --project kvit-appen
    ```
 
-3. Start Firebase-emulatorerne (terminal 1). Data gemmes i `emulator-data/` mellem kørsler:
-
-   ```bash
-   npm run emulators
-   ```
-
-   Emulator UI: http://localhost:4000
-
-4. Start appen (terminal 2), og scan QR-koden med Expo Go. Telefon og computer skal være på samme wifi:
+3. Start appen, og scan QR-koden med Expo Go:
 
    ```bash
    npm run app
    ```
+
+Appen kører direkte mod Firebase-projektet `kvit-appen` (Firestore og Storage i europe-west1).
+
+### Valgfrit: lokale emulatorer
+
+Vil du teste uden at røre de rigtige data, kan Firebase Emulator Suite bruges. Det kræver Java 21+.
+Sæt `EXPO_PUBLIC_USE_EMULATORS=true` og `EXPO_PUBLIC_EMULATOR_HOST` (computerens IP, `ipconfig getifaddr en0`)
+i `app/.env`, og start emulatorerne i en separat terminal. Telefon og computer skal være på samme wifi.
+
+```bash
+npm run emulators
+```
+
+Emulator UI: http://localhost:4000
 
 ## Hemmeligheder
 

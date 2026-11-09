@@ -16,36 +16,38 @@ Prototypen bygges én funktion ad gangen, så hver fase kan demonstreres og test
 | Server | Firebase Cloud Functions | Holder Claude- og Stripe-nøgler væk fra appen, tjekker login automatisk og modtager Stripe-webhooks |
 | AI | Claude (Anthropic) via Functions | Læser billede/PDF direkte og svarer ud fra egne data |
 | Betaling | Stripe Payment Link (sandkasse) + webhook | Kursets øvelse 11, udvidet med webhook, så premium låses op automatisk |
-| Styling | `src/styles/theme.js` + separate stylesheets | Krav fra opgaverne |
+| Styling | `styles/theme.js` + `styles/styles.js`, Webits-design | Krav fra opgaverne. Samme struktur og design som Bilagsmatch |
+| Kodestil | Danske navne (ae/oe/aa), Context + `useX()`-hook, `services/` til eksterne kald | Som Bilagsmatch (godkendelsesopgave 1 og 2) |
 
 **OBS – Blaze-plan:** Cloud Functions og nye Storage-buckets kræver Firebase Blaze (betalingskort,
-men gratis kvote dækker en prototype). Under udvikling kører alt i Firebase Emulator Suite uden
-omkostninger.
+men gratis kvote dækker en prototype). Appen udvikles direkte mod projektet `kvit-appen`
+(Firestore og Storage i europe-west1). Firebase Emulator Suite er sat op som et valgfrit alternativ.
 
 ## Datamodel (Firestore)
 
 ```
-users/{uid}
-  name, email, householdId, notifyHour (fx 9), createdAt
+brugere/{uid}
+  navn, email, husstandId, paamindelseTime (fx 9), oprettet
 
-households/{householdId}
-  name, ownerId, memberIds[], inviteCode, premium: bool, stripeCustomerId
+husstande/{husstandId}
+  navn, ejerId, medlemmer[], invitationskode, premium: bool, stripeKundeId, oprettet
 
-households/{householdId}/receipts/{receiptId}
-  title            "MacBook Air 13\""
-  store            "Elgiganten"
-  purchaseDate     Timestamp
-  amount, currency 8999, "DKK"
-  category         "Elektronik" | "Hvidevarer" | "Tøj" | "Møbler" | "Andet" ...
-  warrantyMonths   24   (reklamationsret, default 24 i DK)
-  extraWarrantyMonths 12 (producentgaranti, AI-forslag)
-  expiresAt        Timestamp (beregnet: senest udløbende frist)
-  fileUrl, filePath, fileType ("image" | "pdf")
-  notes
-  aiSuggested: bool, addedBy: uid, createdAt
+husstande/{husstandId}/kvitteringer/{kvitteringId}
+  titel                "MacBook Air 13\""
+  butik                "Elgiganten"
+  koebsdato            Timestamp
+  beloeb, valuta       8999, "DKK"
+  kategori             "Elektronik" | "Hvidevarer" | "Tøj" | "Møbler" | "Andet" ...
+  reklamationMaaneder  24   (reklamationsret, standard 24 i DK)
+  garantiMaaneder      12   (producentgaranti, AI-forslag)
+  udloeber             Timestamp (beregnet: senest udløbende frist)
+  filUrl, filSti, filType ("billede" | "pdf")
+  noter
+  aiForeslaaet: bool, tilfoejetAf: uid, oprettet
 ```
 
-Security rules: kun brugere i `memberIds` kan læse og skrive en husstands kvitteringer og filer.
+Navnene i databasen er på dansk ligesom resten af koden (æ/ø/å skrives ae/oe/aa).
+Security rules: kun brugere i `medlemmer` kan læse og skrive en husstands kvitteringer og filer.
 Feltet `premium` kan kun sættes af serveren (Stripe-webhooken).
 
 ## Skærme
@@ -94,23 +96,23 @@ Hver fase slutter med noget, der kan vises og testes.
 - Et tryk på notifikationen åbner kvitteringen
 
 **Fase 5 – AI udfylder kvitteringen**
-- Callable function `extractReceipt(filePath)` henter filen fra Storage og sender den til Claude
+- Callable function `laesKvittering(filSti)` henter filen fra Storage og sender den til Claude
 - Svaret er struktureret JSON: titel, butik, dato, beløb, kategori og forslag til producentgaranti
 - Brugeren ser forslaget på Bekræft-skærmen og retter før gem. AI'en gemmer aldrig selv
 - Log tid og token-forbrug pr. kvittering, så budgettet bygger på rigtige tal
 
 **Fase 6 – Husstandsdeling**
-- Invitationskode på Profil. Callable function `joinHousehold(code)` tilføjer brugeren
+- Invitationskode på Profil. Callable function `tilmeldHusstand(kode)` tilføjer brugeren
 - Kvitteringer opdateres live hos alle medlemmer
 
 **Fase 7 – Stripe premium**
-- Payment Link i sandkasse åbnes med `?client_reference_id={householdId}`
+- Payment Link i sandkasse åbnes med `?client_reference_id={husstandId}`
 - HTTP-function `stripeWebhook` sætter `premium: true` ved `checkout.session.completed` og
   `false` ved `customer.subscription.deleted`
 - Appen lytter på husstanden og låser premium op uden genstart
 
 **Fase 8 – Spørg Kvit (premium)**
-- Callable function `askReceipts(question)` tjekker premium på serveren og sender husstandens
+- Callable function `spoergKvit(spoergsmaal)` tjekker premium på serveren og sender husstandens
   kvitteringsdata (ikke billeder) og spørgsmålet til Claude
 - Guardrails (øvelse 10): system-prompten svarer kun om egne kvitteringer, frister og
   dansk reklamationsret, og svaret henviser til de kvitteringer, det bygger på

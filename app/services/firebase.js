@@ -1,7 +1,11 @@
-// Firebase-opsætning for appen.
-// Alle værdier kommer fra .env (EXPO_PUBLIC_*), så intet projekt-specifikt er hardcodet.
-// Når EXPO_PUBLIC_USE_EMULATORS=true, taler appen med Firebase Emulator Suite på
-// udviklerens computer i stedet for det rigtige Firebase-projekt.
+// services/firebase.js
+// Forbindelsen til Firebase. Alle værdier kommer fra .env (EXPO_PUBLIC_*),
+// så intet projekt-specifikt er hardcodet i koden.
+//
+// Appen kører direkte mod projektet kvit-appen (Firestore og Storage i
+// europe-west1). Sættes EXPO_PUBLIC_USE_EMULATORS=true, taler den i stedet
+// med Firebase Emulator Suite på udviklerens computer.
+
 import { initializeApp, getApps, getApp } from 'firebase/app';
 import {
   initializeAuth,
@@ -24,42 +28,41 @@ const firebaseConfig = {
 };
 
 // Samme region som Cloud Functions er deployet til (se functions/index.js).
-export const FUNCTIONS_REGION = 'europe-west1';
+const REGION = 'europe-west1';
 
-const useEmulators = process.env.EXPO_PUBLIC_USE_EMULATORS === 'true';
+const brugEmulatorer = process.env.EXPO_PUBLIC_USE_EMULATORS === 'true';
 // Telefonen i Expo Go skal bruge computerens IP på det lokale netværk, ikke "localhost".
-const emulatorHost = process.env.EXPO_PUBLIC_EMULATOR_HOST || 'localhost';
+const emulatorVaert = process.env.EXPO_PUBLIC_EMULATOR_HOST || 'localhost';
 
-// Emulatorerne kører på demo-projektet "demo-kvit-appen" (se package.json → "emulators"),
-// så appen skal bruge samme projekt-id, ellers rammer den forkerte data og Functions-adresser.
+// Emulatorerne kører på demo-projektet "demo-kvit-appen" (se package.json → "emulators").
 // Et "demo-" projekt kan aldrig ramme det rigtige Firebase-projekt ved en fejl.
-const EMULATOR_PROJECT_ID = 'demo-kvit-appen';
-const activeConfig = useEmulators
+const EMULATOR_PROJEKT = 'demo-kvit-appen';
+const aktivConfig = brugEmulatorer
   ? {
       ...firebaseConfig,
-      projectId: EMULATOR_PROJECT_ID,
-      storageBucket: `${EMULATOR_PROJECT_ID}.appspot.com`,
+      projectId: EMULATOR_PROJEKT,
+      storageBucket: `${EMULATOR_PROJEKT}.appspot.com`,
     }
   : firebaseConfig;
 
-// Ved hot reload køres filen igen; genbrug den eksisterende app i stedet for at fejle.
-const alreadyInitialized = getApps().length > 0;
-const app = alreadyInitialized ? getApp() : initializeApp(activeConfig);
+// Ved hot reload køres filen igen - genbrug den eksisterende app i stedet for at fejle.
+const alleredeStartet = getApps().length > 0;
+const app = alleredeStartet ? getApp() : initializeApp(aktivConfig);
 
 // Login gemmes i AsyncStorage, så brugeren forbliver logget ind efter genstart.
-export const auth = alreadyInitialized
+export const auth = alleredeStartet
   ? getAuth(app)
   : initializeAuth(app, { persistence: getReactNativePersistence(AsyncStorage) });
 
 export const db = getFirestore(app);
 export const storage = getStorage(app);
-export const functions = getFunctions(app, FUNCTIONS_REGION);
+export const functions = getFunctions(app, REGION);
 
-if (useEmulators && !alreadyInitialized) {
-  connectAuthEmulator(auth, `http://${emulatorHost}:9099`, { disableWarnings: true });
-  connectFirestoreEmulator(db, emulatorHost, 8080);
-  connectStorageEmulator(storage, emulatorHost, 9199);
-  connectFunctionsEmulator(functions, emulatorHost, 5001);
+if (brugEmulatorer && !alleredeStartet) {
+  connectAuthEmulator(auth, `http://${emulatorVaert}:9099`, { disableWarnings: true });
+  connectFirestoreEmulator(db, emulatorVaert, 8080);
+  connectStorageEmulator(storage, emulatorVaert, 9199);
+  connectFunctionsEmulator(functions, emulatorVaert, 5001);
 }
 
 export default app;

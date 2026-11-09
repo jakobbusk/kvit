@@ -1,15 +1,160 @@
-// Kvit – indgangspunkt for appen.
-import { StatusBar } from 'expo-status-bar';
+// App.js
+// Rodkomponenten: indlæser fonte, sætter navigationen op og pakker appen
+// ind i BrugerProvider, så alle skærme kender den indloggede bruger og
+// husstanden.
+//
+// Navigationen har to tilstande: er man ikke logget ind, ser man kun
+// log ind-skærmen. Er man logget ind, ser man fanebjælken. Skiftet sker
+// automatisk, når Firebase melder ændringen - skærmene navigerer ikke selv.
+
+import { useEffect } from 'react';
+import { View, Text, ActivityIndicator } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
-import RootNavigator from './src/navigation/RootNavigator';
-// Importeres her, så Firebase initialiseres én gang ved opstart.
-import './src/config/firebase';
+import { NavigationContainer } from '@react-navigation/native';
+import { createNativeStackNavigator } from '@react-navigation/native-stack';
+import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
+import { Ionicons } from '@expo/vector-icons';
+import { StatusBar } from 'expo-status-bar';
+import * as SplashScreen from 'expo-splash-screen';
+import {
+  useFonts,
+  IBMPlexSerif_500Medium,
+  IBMPlexSerif_600SemiBold,
+} from '@expo-google-fonts/ibm-plex-serif';
+import {
+  IBMPlexSans_400Regular,
+  IBMPlexSans_500Medium,
+  IBMPlexSans_600SemiBold,
+} from '@expo-google-fonts/ibm-plex-sans';
+
+import { BrugerProvider, useBruger } from './context/BrugerContext';
+import { fejlTekst } from './services/bruger';
+import LogIndScreen from './screens/LogIndScreen';
+import ForsideScreen from './screens/ForsideScreen';
+import KvitteringerScreen from './screens/KvitteringerScreen';
+import TilfoejScreen from './screens/TilfoejScreen';
+import FristerScreen from './screens/FristerScreen';
+import ProfilScreen from './screens/ProfilScreen';
+import styles from './styles/styles';
+import { colors, fonts, type, tracking } from './styles/theme';
+
+// Hold splash-skærmen fremme, indtil fonte og login er klar, så teksten ikke
+// "hopper" fra systemfont til IBM Plex, og log ind-skærmen ikke blinker forbi.
+SplashScreen.preventAutoHideAsync();
+
+const Stack = createNativeStackNavigator();
+const Fane = createBottomTabNavigator();
+
+// Fladt, lyst header uden skygge - adskillelse sker med hairline.
+const headerStil = {
+  headerStyle: { backgroundColor: colors.page },
+  headerShadowVisible: false,
+  headerTintColor: colors.ink,
+  headerTitleStyle: {
+    fontFamily: fonts.display,
+    fontSize: type.heading,
+    letterSpacing: tracking.heading,
+    color: colors.ink,
+  },
+};
+
+// Ikon til hver fane: udfyldt når fanen er valgt, ellers kun omrids.
+const IKONER = {
+  Forside: 'home',
+  Kvitteringer: 'receipt',
+  Tilfoej: 'add-circle',
+  Frister: 'time',
+  Profil: 'person',
+};
+
+function Faner() {
+  return (
+    <Fane.Navigator
+      screenOptions={({ route }) => ({
+        ...headerStil,
+        tabBarActiveTintColor: colors.mintDark,
+        tabBarInactiveTintColor: colors.muted2,
+        tabBarStyle: styles.faneBjaelke,
+        tabBarLabelStyle: styles.faneLabel,
+        tabBarIcon: ({ focused, color, size }) => (
+          <Ionicons
+            name={focused ? IKONER[route.name] : `${IKONER[route.name]}-outline`}
+            size={size}
+            color={color}
+          />
+        ),
+      })}
+    >
+      <Fane.Screen name="Forside" component={ForsideScreen} options={{ title: 'Forside' }} />
+      <Fane.Screen
+        name="Kvitteringer"
+        component={KvitteringerScreen}
+        options={{ title: 'Kvitteringer' }}
+      />
+      <Fane.Screen name="Tilfoej" component={TilfoejScreen} options={{ title: 'Tilføj' }} />
+      <Fane.Screen name="Frister" component={FristerScreen} options={{ title: 'Frister' }} />
+      <Fane.Screen name="Profil" component={ProfilScreen} options={{ title: 'Profil' }} />
+    </Fane.Navigator>
+  );
+}
+
+// Vælger mellem log ind og fanerne ud fra, om nogen er logget ind.
+function Navigation() {
+  const { bruger, profil, husstand, indlaest, fejl } = useBruger();
+
+  // Splash-skærmen må først forsvinde, når vi ved, hvem der er logget ind.
+  useEffect(() => {
+    if (indlaest) SplashScreen.hideAsync();
+  }, [indlaest]);
+
+  if (!indlaest) return null;
+
+  // Logget ind, men profil og husstand er ikke hentet endnu (eller er ved at
+  // blive oprettet). Vises typisk kun et øjeblik lige efter oprettelse.
+  if (bruger && (!profil || !husstand)) {
+    return (
+      <View style={styles.centreret}>
+        {fejl ? (
+          <Text style={styles.pladsholderTekst}>{fejlTekst(fejl)}</Text>
+        ) : (
+          <ActivityIndicator color={colors.mintDark} />
+        )}
+      </View>
+    );
+  }
+
+  return (
+    <Stack.Navigator
+      screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.page } }}
+    >
+      {bruger ? (
+        <Stack.Screen name="Faner" component={Faner} />
+      ) : (
+        <Stack.Screen name="LogInd" component={LogIndScreen} />
+      )}
+    </Stack.Navigator>
+  );
+}
 
 export default function App() {
+  const [fontsLoaded] = useFonts({
+    IBMPlexSerif_500Medium,
+    IBMPlexSerif_600SemiBold,
+    IBMPlexSans_400Regular,
+    IBMPlexSans_500Medium,
+    IBMPlexSans_600SemiBold,
+  });
+
+  if (!fontsLoaded) return null;
+
   return (
     <SafeAreaProvider>
-      <RootNavigator />
-      <StatusBar style="dark" />
+      <BrugerProvider>
+        <NavigationContainer>
+          <StatusBar style="dark" />
+          <Navigation />
+        </NavigationContainer>
+      </BrugerProvider>
     </SafeAreaProvider>
   );
 }

@@ -22,7 +22,7 @@ emulator-data/
 # macOS
 .DS_Store
 
-# AI filer
+# AI file´´´
 .claude/
 CLAUDE.md
 AGENTS.md
