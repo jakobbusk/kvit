@@ -1,7 +1,7 @@
-# Afhængigheder
+# NPM
 node_modules/
 
-# Hemmeligheder – må ALDRIG i git (Firebase-config, Claude- og Stripe-nøgler)
+# envs
 .env
 .env.*
 !.env.example
@@ -22,7 +22,7 @@ emulator-data/
 # macOS
 .DS_Store
 
-# AI-værktøjers filer (Claude Code m.fl.) – holdes ude af repoet
+# AI filer
 .claude/
 CLAUDE.md
 AGENTS.md

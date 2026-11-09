@@ -30,9 +30,21 @@ const useEmulators = process.env.EXPO_PUBLIC_USE_EMULATORS === 'true';
 // Telefonen i Expo Go skal bruge computerens IP på det lokale netværk, ikke "localhost".
 const emulatorHost = process.env.EXPO_PUBLIC_EMULATOR_HOST || 'localhost';
 
+// Emulatorerne kører på demo-projektet "demo-receiptly" (se package.json → "emulators"),
+// så appen skal bruge samme projekt-id, ellers rammer den forkerte data og Functions-adresser.
+// Et "demo-" projekt kan aldrig ramme det rigtige Firebase-projekt ved en fejl.
+const EMULATOR_PROJECT_ID = 'demo-receiptly';
+const activeConfig = useEmulators
+  ? {
+      ...firebaseConfig,
+      projectId: EMULATOR_PROJECT_ID,
+      storageBucket: `${EMULATOR_PROJECT_ID}.appspot.com`,
+    }
+  : firebaseConfig;
+
 // Ved hot reload køres filen igen; genbrug den eksisterende app i stedet for at fejle.
 const alreadyInitialized = getApps().length > 0;
-const app = alreadyInitialized ? getApp() : initializeApp(firebaseConfig);
+const app = alreadyInitialized ? getApp() : initializeApp(activeConfig);
 
 // Login gemmes i AsyncStorage, så brugeren forbliver logget ind efter genstart.
 export const auth = alreadyInitialized
