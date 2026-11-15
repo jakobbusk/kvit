@@ -32,6 +32,12 @@ export default StyleSheet.create({
   afstandStor: {
     height: spacing.xl,
   },
+  // Tom liste: centreret indhold med luft over, inde i en FlatList.
+  tomListe: {
+    alignItems: 'center',
+    paddingTop: spacing.xxl,
+    paddingHorizontal: spacing.lg,
+  },
 
   // ---------- Typografi ----------
   kicker: {
@@ -122,6 +128,10 @@ export default StyleSheet.create({
     fontFamily: fonts.bodyMedium,
     fontSize: type.body,
     color: colors.ink,
+  },
+  // Til knapper, der ikke fylder hele bredden (fx i en tom liste).
+  knapTekstPolstret: {
+    paddingHorizontal: spacing.xl,
   },
   // Knappen er nedtonet, mens et kald til Firebase er i gang.
   knapDeaktiveret: {
@@ -235,6 +245,160 @@ export default StyleSheet.create({
     backgroundColor: colors.mintSoft,
     borderRadius: radius.card,
     marginVertical: spacing.md,
+  },
+
+  // ---------- Knaprækker ----------
+  knapRaekke: {
+    flexDirection: 'row',
+    gap: spacing.sm,
+    marginBottom: spacing.lg,
+  },
+  knapHalv: {
+    flex: 1,
+    marginBottom: 0,
+  },
+
+  // ---------- Kvitteringskort i listen ----------
+  kortPressed: {
+    borderColor: colors.ink,
+  },
+  kortRaekke: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'flex-start',
+  },
+  kortTitelRaekke: {
+    flexShrink: 1,
+    paddingRight: spacing.md,
+  },
+  kortBeloeb: {
+    fontFamily: fonts.bodySemi,
+    fontSize: type.body,
+    color: colors.ink,
+  },
+
+  // ---------- Fristbadge ----------
+  // Mint bruges som punktuering: kun som badge-tekst og mintSoft-flade,
+  // aldrig som stor farveflade.
+  badge: {
+    alignSelf: 'flex-start',
+    borderRadius: radius.pill,
+    paddingHorizontal: spacing.md,
+    paddingVertical: spacing.xs,
+    marginTop: spacing.md,
+  },
+  badgeAktiv: {
+    backgroundColor: colors.mintSoft,
+  },
+  badgeSnart: {
+    backgroundColor: colors.advarselSoft,
+  },
+  badgeUdloebet: {
+    backgroundColor: colors.pageAlt,
+  },
+  badgeTekst: {
+    fontFamily: fonts.bodySemi,
+    fontSize: type.kicker,
+    letterSpacing: 1,
+    textTransform: 'uppercase',
+  },
+  badgeTekstAktiv: {
+    color: colors.mintDark,
+  },
+  badgeTekstSnart: {
+    color: colors.advarsel,
+  },
+  badgeTekstUdloebet: {
+    color: colors.muted,
+  },
+
+  // ---------- Sektioner på forsiden ----------
+  sektionRaekke: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'baseline',
+    marginTop: spacing.xl,
+    marginBottom: spacing.md,
+  },
+  sektionLink: {
+    fontFamily: fonts.bodyMedium,
+    fontSize: type.small,
+    color: colors.mintDark,
+  },
+
+  // ---------- Fil på kvitteringen ----------
+  bilagPlaceholder: {
+    height: 160,
+    borderRadius: radius.card,
+    borderWidth: 1,
+    borderStyle: 'dashed',
+    borderColor: colors.line,
+    backgroundColor: colors.pageAlt,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginBottom: spacing.lg,
+  },
+  bilagBillede: {
+    width: '100%',
+    height: 220,
+    borderRadius: radius.card,
+    backgroundColor: colors.pageAlt,
+    marginBottom: spacing.lg,
+  },
+  pdfKort: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.md,
+    backgroundColor: colors.white,
+    borderRadius: radius.card,
+    borderWidth: 1,
+    borderColor: colors.line,
+    padding: spacing.lg,
+    marginBottom: spacing.lg,
+  },
+  pdfTekst: {
+    flex: 1,
+    fontFamily: fonts.bodyMedium,
+    fontSize: type.body,
+    color: colors.ink,
+  },
+
+  // ---------- Valg med chips (kategori og garanti) ----------
+  chipRaekke: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: spacing.sm,
+    marginBottom: spacing.sm,
+  },
+  chip: {
+    paddingHorizontal: spacing.lg,
+    paddingVertical: 10,
+    borderRadius: radius.pill,
+    borderWidth: 1,
+    borderColor: colors.line,
+    backgroundColor: colors.white,
+  },
+
+  // ---------- Beregnet frist i formularen ----------
+  fristBoks: {
+    backgroundColor: colors.mintSoft,
+    borderRadius: radius.card,
+    padding: spacing.md,
+    marginTop: spacing.sm,
+  },
+  fristBoksTekst: {
+    fontFamily: fonts.body,
+    fontSize: type.small,
+    color: colors.ink,
+  },
+
+  // ---------- Detaljevisning ----------
+  detaljeBeloeb: {
+    fontFamily: fonts.display,
+    fontSize: 40,
+    letterSpacing: -0.72,
+    color: colors.ink,
+    marginBottom: spacing.xs,
   },
 
   // ---------- Pladsholder for skærme i senere faser ----------

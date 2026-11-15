@@ -28,6 +28,7 @@ import {
 } from '@expo-google-fonts/ibm-plex-sans';
 
 import { BrugerProvider, useBruger } from './context/BrugerContext';
+import { KvitteringProvider } from './context/KvitteringContext';
 import { fejlTekst } from './services/bruger';
 import LogIndScreen from './screens/LogIndScreen';
 import ForsideScreen from './screens/ForsideScreen';
@@ -35,6 +36,7 @@ import KvitteringerScreen from './screens/KvitteringerScreen';
 import TilfoejScreen from './screens/TilfoejScreen';
 import FristerScreen from './screens/FristerScreen';
 import ProfilScreen from './screens/ProfilScreen';
+import KvitteringDetaljeScreen from './screens/KvitteringDetaljeScreen';
 import styles from './styles/styles';
 import { colors, fonts, type, tracking } from './styles/theme';
 
@@ -123,16 +125,41 @@ function Navigation() {
     );
   }
 
-  return (
-    <Stack.Navigator
-      screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.page } }}
-    >
-      {bruger ? (
-        <Stack.Screen name="Faner" component={Faner} />
-      ) : (
+  if (!bruger) {
+    return (
+      <Stack.Navigator
+        screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.page } }}
+      >
         <Stack.Screen name="LogInd" component={LogIndScreen} />
-      )}
-    </Stack.Navigator>
+      </Stack.Navigator>
+    );
+  }
+
+  // Logget ind: fanerne nederst, og kvitteringens detaljer og redigering
+  // lægger sig ovenpå fanerne med en tilbage-knap. KvitteringProvider ligger
+  // her, fordi kvitteringerne hører til husstanden, som først kendes nu.
+  return (
+    <KvitteringProvider>
+      <Stack.Navigator
+        screenOptions={{
+          ...headerStil,
+          headerBackTitle: 'Tilbage',
+          contentStyle: { backgroundColor: colors.page },
+        }}
+      >
+        <Stack.Screen name="Faner" component={Faner} options={{ headerShown: false }} />
+        <Stack.Screen
+          name="KvitteringDetalje"
+          component={KvitteringDetaljeScreen}
+          options={{ title: 'Kvittering' }}
+        />
+        <Stack.Screen
+          name="RedigerKvittering"
+          component={TilfoejScreen}
+          options={{ title: 'Ret kvittering' }}
+        />
+      </Stack.Navigator>
+    </KvitteringProvider>
   );
 }
 

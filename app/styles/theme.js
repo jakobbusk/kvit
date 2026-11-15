@@ -14,6 +14,11 @@ export const colors = {
   muted: '#6b7280', // body/sekundær tekst
   muted2: '#9aa0a6', // labels, tertiær tekst
   white: '#FFFFFF', // kort
+  // Kvit-tilføjelse: Webits' palet har ingen advarselsfarve, men frister der
+  // snart udløber skal kunne skelnes fra dem, der er dækket. Dæmpet rav, så
+  // den passer til den rolige mint/ink-palet.
+  advarsel: '#9A6A12', // tekst på "udløber snart"
+  advarselSoft: '#FBF1DE', // baggrund på "udløber snart"
 };
 
 export const fonts = {

@@ -1,27 +1,84 @@
 // screens/ForsideScreen.js
-// Skærm: forsiden. I fase 2 viser den de seneste kvitteringer og de næste
-// frister. Indtil da hilser den på brugeren, så login kan ses virke.
+// Skærm: forsiden med de frister, der udløber først, og de seneste
+// kvitteringer.
+//
+// Fristerne står øverst, fordi det er dem, appen findes for: man åbner
+// ikke appen for at se en kvittering, men fordi noget er gået i stykker,
+// eller fordi man har fået besked om, at en garanti snart udløber.
 
-import { View, Text } from 'react-native';
+import { View, Text, Pressable, ScrollView, ActivityIndicator } from 'react-native';
 
 import { useBruger } from '../context/BrugerContext';
+import { useKvitteringer } from '../context/KvitteringContext';
+import KvitteringKort from '../components/KvitteringKort';
 import styles from '../styles/styles';
+import { colors } from '../styles/theme';
 
-export default function ForsideScreen() {
+// Hvor mange kvitteringer hver sektion viser, før man skal videre til listen.
+const ANTAL = 3;
+
+export default function ForsideScreen({ navigation }) {
   const { profil, husstand } = useBruger();
+  const { kvitteringer, kommendeFrister, indlaest } = useKvitteringer();
+
+  const fornavn = profil?.navn?.split(' ')[0];
+
+  // Seneste = senest gemt i appen, ikke nødvendigvis senest købt.
+  const seneste = [...kvitteringer].sort((a, b) => b.oprettet - a.oprettet).slice(0, ANTAL);
+
+  function aabn(id) {
+    navigation.navigate('KvitteringDetalje', { id });
+  }
 
   return (
-    <View style={styles.container}>
+    <ScrollView style={styles.container} contentContainerStyle={styles.scrollIndhold}>
       <Text style={styles.kicker}>{husstand?.navn}</Text>
-      <Text style={styles.display}>Hej {profil?.navn}</Text>
-      <Text style={styles.hjaelpetekst}>
-        Her kommer et overblik over de seneste kvitteringer og de garantier, der snart udløber.
-      </Text>
+      <Text style={styles.display}>Hej {fornavn}</Text>
 
-      <View style={styles.centreret}>
-        <Text style={styles.pladsholderFase}>Kommer i fase 2</Text>
-        <Text style={styles.pladsholderTekst}>Ingen kvitteringer endnu.</Text>
-      </View>
-    </View>
+      {!indlaest && <ActivityIndicator color={colors.mintDark} />}
+
+      {indlaest && kvitteringer.length === 0 && (
+        <>
+          <Text style={styles.hjaelpetekst}>
+            Gem kvitteringen, næste gang du køber noget med garanti. Så holder Kvit styr på,
+            hvornår garantien udløber.
+          </Text>
+          <Pressable
+            style={({ pressed }) => [styles.knapPrimaer, pressed && styles.knapPrimaerPressed]}
+            onPress={() => navigation.navigate('Tilfoej')}
+          >
+            <Text style={styles.knapPrimaerTekst}>Tilføj din første kvittering</Text>
+          </Pressable>
+        </>
+      )}
+
+      {kommendeFrister.length > 0 && (
+        <>
+          <View style={styles.sektionRaekke}>
+            <Text style={styles.overskrift}>Næste frister</Text>
+            <Text style={styles.sektionLink} onPress={() => navigation.navigate('Frister')}>
+              Alle frister
+            </Text>
+          </View>
+          {kommendeFrister.slice(0, ANTAL).map((k) => (
+            <KvitteringKort key={k.id} kvittering={k} onPress={() => aabn(k.id)} />
+          ))}
+        </>
+      )}
+
+      {seneste.length > 0 && (
+        <>
+          <View style={styles.sektionRaekke}>
+            <Text style={styles.overskrift}>Seneste kvitteringer</Text>
+            <Text style={styles.sektionLink} onPress={() => navigation.navigate('Kvitteringer')}>
+              Se alle
+            </Text>
+          </View>
+          {seneste.map((k) => (
+            <KvitteringKort key={k.id} kvittering={k} onPress={() => aabn(k.id)} />
+          ))}
+        </>
+      )}
+    </ScrollView>
   );
 }

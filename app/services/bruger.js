@@ -44,6 +44,11 @@ function lavInvitationskode() {
   return kode;
 }
 
+// Dansk ejefald: "Jakobs husstand", men "Jonas' husstand" og "Max' husstand".
+function ejefald(navn) {
+  return /[sxz]$/i.test(navn) ? `${navn}'` : `${navn}s`;
+}
+
 // Opretter en husstand med brugeren som eneste medlem og knytter brugeren til den.
 // Begge dokumenter skrives i én batch: enten lykkes begge, eller ingen af dem.
 // Det kræves også af firestore.rules, som tjekker husstanden i samme skrivning.
@@ -52,7 +57,7 @@ export async function opretHusstand(bruger, navn) {
   const batch = writeBatch(db);
 
   batch.set(husstandRef, {
-    navn: `${navn}s husstand`,
+    navn: `${ejefald(navn)} husstand`,
     ejerId: bruger.uid,
     medlemmer: [bruger.uid],
     invitationskode: lavInvitationskode(),

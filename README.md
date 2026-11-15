@@ -23,9 +23,13 @@ Koden er skrevet på dansk (æ/ø/å skrives ae/oe/aa i navne), også felterne i
 app/                       Expo-appen
   App.js                   fonte, BrugerProvider og navigation (log ind / faner)
   context/BrugerContext.js delt state: indlogget bruger, profil og husstand
+  context/KvitteringContext.js  delt state: husstandens kvitteringer (live fra Firestore)
   services/firebase.js     forbindelsen til Firebase
   services/bruger.js       login, konto og husstand
+  services/kvitteringer.js kvitteringer i Firestore og filer i Storage
+  services/frister.js      beregning af reklamationsret, garanti og datoer
   screens/                 én fil pr. skærm
+  components/              små dele, der bruges på flere skærme (kvitteringskort, fristbadge)
   styles/theme.js          design-tokens (farver, fonte, afstande)
   styles/styles.js         al styling
 functions/                 Cloud Functions (AI, Stripe, husstande)

@@ -71,17 +71,17 @@ Fanebjælke: **Forside · Kvitteringer · + Tilføj · Frister · Profil**
 
 Hver fase slutter med noget, der kan vises og testes.
 
-**Fase 0 – Opsætning**
+**Fase 0 – Opsætning** ✅
 - Expo-projekt i `app/`, Functions i `functions/`, `firebase.json` med emulatorer
 - Mappestruktur: `screens/`, `components/`, `services/`, `context/`, `styles/`
 - `.env` + `.gitignore` (ingen nøgler i git), README, public GitHub-repo
 
-**Fase 1 – Login og husstand**
+**Fase 1 – Login og husstand** ✅
 - Opret konto, log ind, forbliv logget ind (AsyncStorage-persistens)
 - Ved første login oprettes `users/{uid}` og en husstand
 - Navigation: auth-stack → fanebjælke
 
-**Fase 2 – Kvitteringer (uden AI)**
+**Fase 2 – Kvitteringer (uden AI)** ✅
 - Tilføj via kamera eller fil, upload til Storage, udfyld felter manuelt
 - Liste, detalje, redigér, slet. Fristen beregnes ud fra købsdato + måneder
 - Forsiden viser seneste kvitteringer og næste frister
