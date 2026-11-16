@@ -1,5 +1,6 @@
 // context/BrugerContext.js
-// Delt state: hvem der er logget ind, deres profil og deres husstand.
+// Delt state: hvem der er logget ind, deres profil, deres private husstand og
+// den fælles husstand, de er medlem af (hvis nogen).
 //
 // Firebase fortæller selv, når brugeren logger ind eller ud (onAuthStateChanged),
 // og login huskes mellem genstarter. Profil og husstand hentes med onSnapshot,
@@ -18,6 +19,9 @@ import {
   nulstilAdgangskode,
   lytTilProfil,
   lytTilHusstand,
+  opretFaellesHusstand,
+  tilmeldHusstand,
+  forladHusstand,
 } from '../services/bruger';
 
 const BrugerContext = createContext(null);
@@ -26,6 +30,9 @@ export function BrugerProvider({ children }) {
   const [bruger, setBruger] = useState(null);
   const [profil, setProfil] = useState(null);
   const [husstand, setHusstand] = useState(null);
+  // Den fælles husstand, kvitteringer kan deles med. null, hvis brugeren
+  // ikke er med i en.
+  const [faellesHusstand, setFaellesHusstand] = useState(null);
   // true, når Firebase har svaret på, om nogen er logget ind.
   const [indlaest, setIndlaest] = useState(false);
   const [fejl, setFejl] = useState(null);
@@ -84,6 +91,23 @@ export function BrugerProvider({ children }) {
     return lytTilHusstand(husstandId, setHusstand, (e) => setFejl(e));
   }, [husstandId]);
 
+  // 4) Den fælles husstand, hvis brugeren er med i en. Sættes og fjernes af
+  //    Cloud Functions, så appen skal bare følge profilen.
+  const faellesId = profil?.faellesHusstandId;
+  useEffect(() => {
+    if (!faellesId) {
+      setFaellesHusstand(null);
+      return undefined;
+    }
+    return lytTilHusstand(
+      faellesId,
+      setFaellesHusstand,
+      // Lige efter udmeldelse kan lytteren nå at blive afvist, før profilen
+      // er opdateret. Det er ikke en fejl, brugeren skal se.
+      () => setFaellesHusstand(null)
+    );
+  }, [faellesId]);
+
   async function opretKonto(oplysninger) {
     opretterKonto.current = true;
     try {
@@ -99,12 +123,16 @@ export function BrugerProvider({ children }) {
         bruger,
         profil,
         husstand,
+        faellesHusstand,
         indlaest,
         fejl,
         opretKonto,
         logInd,
         logUd,
         nulstilAdgangskode,
+        opretFaellesHusstand,
+        tilmeldHusstand,
+        forladHusstand,
       }}
     >
       {children}

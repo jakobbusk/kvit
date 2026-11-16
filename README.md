@@ -31,10 +31,12 @@ app/                       Expo-appen
   services/paamindelser.js lokale notifikationer om frister (expo-notifications)
   services/ai.js           kald til Kvits AI (Cloud Function laesKvittering)
   screens/                 én fil pr. skærm
-  components/              små dele, der bruges på flere skærme (kvitteringskort, fristbadge)
+  components/              små dele, der bruges på flere skærme: produktkort, fristbadge, husstandskort,
+                           produktfelter, månedsvalg og popups (vælg linjer, "Speciel …")
   styles/theme.js          design-tokens (farver, fonte, afstande)
   styles/styles.js         al styling
-functions/                 Cloud Functions: laesKvittering (Claude læser kvitteringen), senere Stripe og husstande
+functions/                 Cloud Functions: laesKvittering (Claude læser kvitteringen), opretHusstand,
+                           tilmeldHusstand, forladHusstand og flytFil (fælles husstand), senere Stripe
 firestore.rules      Sikkerhedsregler for databasen
 storage.rules        Sikkerhedsregler for filer
 firebase.json        Firebase- og emulatoropsætning

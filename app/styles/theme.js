@@ -19,6 +19,8 @@ export const colors = {
   // den passer til den rolige mint/ink-palet.
   advarsel: '#9A6A12', // tekst på "udløber snart"
   advarselSoft: '#FBF1DE', // baggrund på "udløber snart"
+  // Halvgennemsigtig ink bag popups, så skærmen bagved stadig kan anes.
+  overlay: 'rgba(11, 20, 32, 0.45)',
 };
 
 export const fonts = {

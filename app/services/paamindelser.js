@@ -1,6 +1,9 @@
 // services/paamindelser.js
 // Lokale notifikationer om frister, der er ved at udløbe.
 //
+// Påmindelserne gælder produkter. Udløber flere varer fra samme kvittering
+// samme dag, samles de i én påmindelse (se beregnPaamindelser).
+//
 // Påmindelserne planlægges på telefonen selv (expo-notifications), ikke fra
 // en server. Det virker i Expo Go, kræver ingen push-opsætning og virker,
 // selvom telefonen er offline den dag. Prisen er, at hver telefon selv skal
@@ -13,7 +16,7 @@
 import { Platform } from 'react-native';
 import * as Notifications from 'expo-notifications';
 
-import { beregnPaamindelser, formaterDato } from './frister';
+import { beregnPaamindelser, formaterDato, produktNavne } from './frister';
 
 // iOS gemmer højst 64 planlagte notifikationer pr. app og smider resten væk.
 // Vi planlægger de 60 første, så der er plads til en testpåmindelse. De
@@ -75,13 +78,16 @@ export async function bedOmTilladelse() {
   return hentTilladelse();
 }
 
-function indhold(kvittering, dage) {
+// En påmindelse dækker et eller flere produkter fra samme kvittering, der
+// udløber samme dag: { kvittering, produkter, udloeber }.
+function indhold({ kvittering, produkter, udloeber }, dage) {
   return {
     // Kort titel, så den ikke bliver klippet af på låseskærmen.
-    title: `${kvittering.titel}: ${dage} dage tilbage`,
-    body: `Dækket til ${formaterDato(kvittering.udloeber)}. Virker noget ikke, som det skal, så reklamér inden da.`,
-    // Bruges, når der trykkes på notifikationen, til at åbne kvitteringen.
-    data: { kvitteringId: kvittering.id },
+    title: `${produktNavne(produkter)}: ${dage} dage tilbage`,
+    body: `Dækket til ${formaterDato(udloeber)}. Virker noget ikke, som det skal, så reklamér inden da.`,
+    // Bruges, når der trykkes på notifikationen, til at åbne produktet.
+    // Gælder den flere produkter, åbnes det første.
+    data: { kvitteringId: kvittering.id, produktId: produkter[0]?.id },
   };
 }
 
@@ -102,13 +108,13 @@ export function planlaegPaamindelser(kvitteringer, time) {
       await fjernFristPaamindelser();
       const paamindelser = beregnPaamindelser(kvitteringer, time).slice(0, MAKS_PLANLAGTE);
 
-      for (const { kvittering, dage, dato } of paamindelser) {
+      for (const paamindelse of paamindelser) {
         await Notifications.scheduleNotificationAsync({
-          identifier: `${PRAEFIKS}${kvittering.id}-${dage}`,
-          content: indhold(kvittering, dage),
+          identifier: `${PRAEFIKS}${paamindelse.noegle}`,
+          content: indhold(paamindelse, paamindelse.dage),
           trigger: {
             type: Notifications.SchedulableTriggerInputTypes.DATE,
-            date: dato,
+            date: paamindelse.dato,
             channelId: KANAL,
           },
         });
@@ -130,9 +136,9 @@ export function fjernPaamindelser() {
 
 // Sender en påmindelse om få sekunder. Til brugertest og demo, så man kan
 // se, hvordan en påmindelse ser ud, uden at vente 30 dage.
-export async function sendTestpaamindelse(kvittering, dage = 30) {
+export async function sendTestpaamindelse(paamindelse, dage = 30) {
   await Notifications.scheduleNotificationAsync({
-    content: indhold(kvittering, dage),
+    content: indhold(paamindelse, dage),
     trigger: {
       type: Notifications.SchedulableTriggerInputTypes.TIME_INTERVAL,
       seconds: 5,

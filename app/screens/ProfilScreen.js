@@ -1,9 +1,8 @@
 // screens/ProfilScreen.js
 // Skærm: konto, påmindelser og husstand.
 //
-// Invitationskoden vises allerede nu, selvom tilmelding med koden først
-// kommer i fase 6. Så kan vi i brugertesten se, om folk forstår, at
-// kvitteringerne deles med husstanden.
+// Husstanden (opret, tilmeld med kode, medlemmer, forlad) ligger i
+// components/HusstandKort.js.
 //
 // Påmindelsernes tidspunkt kan vælges her, fordi testen af Bilagsmatch
 // viste, at ét fast tidspunkt ikke passer alle.
@@ -16,20 +15,25 @@ import { useBruger } from '../context/BrugerContext';
 import { useKvitteringer } from '../context/KvitteringContext';
 import { fejlTekst, gemPaamindelseTime } from '../services/bruger';
 import { bedOmTilladelse, hentTilladelse, sendTestpaamindelse } from '../services/paamindelser';
-import { PAAMINDELSE_DAGE, formaterDato, formaterKlokken } from '../services/frister';
+import {
+  PAAMINDELSE_DAGE,
+  formaterDato,
+  formaterKlokken,
+  produktNavne,
+} from '../services/frister';
+import HusstandKort from '../components/HusstandKort';
 import styles from '../styles/styles';
 
 // Tidspunkter at vælge imellem: morgen, frokost, efter arbejde og aften.
 const TIDSPUNKTER = [7, 9, 12, 17, 20];
 
 export default function ProfilScreen() {
-  const { bruger, profil, husstand, logUd } = useBruger();
+  const { bruger, profil, faellesHusstand, logUd } = useBruger();
   const { paamindelser, paamindelseTime, opdaterPaamindelser, kommendeFrister } = useKvitteringer();
 
   const [tilladelse, setTilladelse] = useState(null);
   const [testSendt, setTestSendt] = useState(false);
 
-  const antalMedlemmer = husstand?.medlemmer?.length ?? 1;
   const naeste = paamindelser[0];
 
   // Brugeren kan have ændret tilladelsen i telefonens Indstillinger, mens
@@ -76,12 +80,19 @@ export default function ProfilScreen() {
   }
 
   async function proevPaamindelse() {
-    const kvittering = naeste?.kvittering ?? kommendeFrister[0];
-    if (!kvittering) {
+    // Den næste rigtige påmindelse, ellers det produkt, der udløber først.
+    const forslag =
+      naeste ??
+      (kommendeFrister[0] && {
+        kvittering: kommendeFrister[0].kvittering,
+        produkter: [kommendeFrister[0]],
+        udloeber: kommendeFrister[0].udloeber,
+      });
+    if (!forslag) {
       Alert.alert('Ingen frister', 'Tilføj en kvittering først, så der er noget at minde om.');
       return;
     }
-    await sendTestpaamindelse(kvittering, naeste?.dage);
+    await sendTestpaamindelse(forslag, naeste?.dage);
     setTestSendt(true);
     setTimeout(() => setTestSendt(false), 6000);
   }
@@ -107,7 +118,7 @@ export default function ProfilScreen() {
           {PAAMINDELSE_DAGE.join(' og ')} dage før en frist udløber
         </Text>
         <Text style={[styles.kortMeta, styles.afstandLille]}>
-          For alle husstandens kvitteringer
+          {faellesHusstand ? 'For dine egne og husstandens kvitteringer' : 'For alle dine kvitteringer'}
         </Text>
 
         <Text style={styles.label}>Tidspunkt</Text>
@@ -134,7 +145,7 @@ export default function ProfilScreen() {
           <>
             <Text style={styles.hjaelpetekst}>
               {naeste
-                ? `Næste: ${naeste.kvittering.titel}, ${formaterDato(naeste.dato)} ${formaterKlokken(naeste.dato.getHours())}.`
+                ? `Næste: ${produktNavne(naeste.produkter)}, ${formaterDato(naeste.dato)} ${formaterKlokken(naeste.dato.getHours())}.`
                 : 'Ingen påmindelser planlagt lige nu.'}
             </Text>
             <Pressable onPress={proevPaamindelse} accessibilityRole="button" disabled={testSendt}>
@@ -156,20 +167,7 @@ export default function ProfilScreen() {
       <View style={styles.afstandStor} />
 
       <Text style={styles.kicker}>Husstand</Text>
-      <View style={styles.kort}>
-        <Text style={styles.kortTitel}>{husstand?.navn}</Text>
-        <Text style={styles.kortMeta}>
-          {antalMedlemmer} {antalMedlemmer === 1 ? 'medlem' : 'medlemmer'}
-        </Text>
-
-        <View style={styles.kodeFlade}>
-          <Text style={styles.kode}>{husstand?.invitationskode}</Text>
-        </View>
-        <Text style={styles.hjaelpetekst}>
-          Invitationskode. Snart kan andre i husstanden bruge koden til at se og tilføje de samme
-          kvitteringer.
-        </Text>
-      </View>
+      <HusstandKort />
 
       <View style={styles.afstandStor} />
 

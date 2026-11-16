@@ -100,24 +100,80 @@ export function formaterBeloeb(beloeb) {
   return decimaler === '00' ? `${medPunktum} kr.` : `${medPunktum},${decimaler} kr.`;
 }
 
+// ---------- Produkter på kvitteringer ----------
+// En kvittering kan have flere produkter, og hvert produkt har sin egen frist
+// (samme reklamationsret, men måske forskellig producentgaranti). Lister som
+// Frister og påmindelserne arbejder derfor med produkter, mens Kvitteringer-
+// fanen viser selve købene.
+
+// Alle produkter fra alle kvitteringer i én liste. Hvert produkt får købet
+// med, så det kan vises og åbnes for sig.
+export function alleProdukter(kvitteringer) {
+  return kvitteringer.flatMap((kvittering) =>
+    (kvittering.produkter ?? []).map((produkt) => ({
+      ...produkt,
+      noegle: `${kvittering.id}-${produkt.id}`,
+      kvittering,
+    }))
+  );
+}
+
+// Den frist på kvitteringen, der er mest relevant at vise: den næste, der
+// udløber, eller - hvis alt er udløbet - den sidste, der udløb.
+export function naesteUdloeb(kvittering) {
+  const datoer = (kvittering.produkter ?? []).map((p) => p.udloeber).filter(Boolean);
+  if (datoer.length === 0) return null;
+  const idag = new Date();
+  idag.setHours(0, 0, 0, 0);
+  const kommende = datoer.filter((d) => d >= idag).sort((a, b) => a - b);
+  return kommende[0] ?? datoer.sort((a, b) => b - a)[0];
+}
+
+// Navnet, kvitteringen vises med: butikken, ellers det første produkt.
+export function kvitteringTitel(kvittering) {
+  return kvittering.butik || kvittering.produkter?.[0]?.titel || 'Kvittering';
+}
+
+// "Corsair CX750 og 2 andre" - bruges, hvor der kun er plads til én linje.
+export function produktNavne(produkter) {
+  if (!produkter?.length) return '';
+  const resten = produkter.length - 1;
+  if (resten === 0) return produkter[0].titel;
+  return `${produkter[0].titel} og ${resten} ${resten === 1 ? 'anden' : 'andre'}`;
+}
+
 // Alle påmindelser, der ligger ude i fremtiden, med den første øverst.
-// Hver kvittering giver op til to: 30 og 7 dage før udløb, klokken `time`
+// Hvert produkt giver op til to: 30 og 7 dage før udløb, klokken `time`
 // den dag. Er fristen allerede tættere på end 30 dage, kommer kun den
 // sidste - og er den tættere på end 7 dage, kommer ingen. Så viser
 // Frister-skærmen den stadig som "udløber snart".
+//
+// Produkter fra samme kvittering, der udløber samme dag (typisk alt uden
+// ekstra garanti), samles i én påmindelse i stedet for én pr. vare.
 export function beregnPaamindelser(kvitteringer, time, nu = new Date()) {
   const paamindelser = [];
   for (const kvittering of kvitteringer) {
-    if (!kvittering.udloeber) continue;
-    const udloeber = new Date(kvittering.udloeber);
-    for (const dage of PAAMINDELSE_DAGE) {
-      const dato = new Date(
-        udloeber.getFullYear(),
-        udloeber.getMonth(),
-        udloeber.getDate() - dage,
-        time
-      );
-      if (dato > nu) paamindelser.push({ kvittering, dage, dato });
+    const grupper = new Map();
+    for (const produkt of kvittering.produkter ?? []) {
+      if (!produkt.udloeber) continue;
+      const dag = datoTilTekst(produkt.udloeber);
+      if (!grupper.has(dag)) grupper.set(dag, []);
+      grupper.get(dag).push(produkt);
+    }
+
+    for (const [dag, produkter] of grupper) {
+      const udloeber = new Date(produkter[0].udloeber);
+      for (const dage of PAAMINDELSE_DAGE) {
+        const dato = new Date(
+          udloeber.getFullYear(),
+          udloeber.getMonth(),
+          udloeber.getDate() - dage,
+          time
+        );
+        if (dato > nu) {
+          paamindelser.push({ noegle: `${kvittering.id}-${dag}-${dage}`, kvittering, produkter, udloeber, dage, dato });
+        }
+      }
     }
   }
   return paamindelser.sort((a, b) => a.dato - b.dato);

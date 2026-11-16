@@ -25,7 +25,9 @@ import {
   writeBatch,
 } from 'firebase/firestore';
 
-import { auth, db } from './firebase';
+import { httpsCallable } from 'firebase/functions';
+
+import { auth, db, functions } from './firebase';
 
 // Tegn uden forvekslinger (ingen 0/O og 1/I/L), så koden kan læses højt.
 const KODE_TEGN = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
@@ -129,6 +131,23 @@ export function lytTilHusstand(husstandId, vedAendring, vedFejl) {
   );
 }
 
+// ---------- Fælles husstand (fase 6) ----------
+// Ændringer i medlemslisten sker på serveren (Cloud Functions), fordi de
+// rører andres data og kræver, at koden er rigtig. Appen lytter bare på
+// profilen og opdager selv, når faellesHusstandId ændrer sig.
+
+export async function opretFaellesHusstand(navn) {
+  await httpsCallable(functions, 'opretHusstand')({ navn });
+}
+
+export async function tilmeldHusstand(kode) {
+  await httpsCallable(functions, 'tilmeldHusstand')({ kode });
+}
+
+export async function forladHusstand() {
+  await httpsCallable(functions, 'forladHusstand')({});
+}
+
 // Firebase' fejlkoder oversat til noget, brugeren kan handle på.
 export function fejlTekst(fejl) {
   switch (fejl?.code) {
@@ -151,6 +170,13 @@ export function fejlTekst(fejl) {
       return 'Ingen forbindelse. Tjek internettet, og prøv igen.';
     case 'permission-denied':
       return 'Du har ikke adgang til de data.';
+    // Fejl fra vores egne Cloud Functions har allerede en dansk besked.
+    case 'functions/not-found':
+    case 'functions/failed-precondition':
+    case 'functions/invalid-argument':
+    case 'functions/resource-exhausted':
+    case 'functions/permission-denied':
+      return fejl.message;
     default:
       return 'Noget gik galt. Prøv igen.';
   }

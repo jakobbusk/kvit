@@ -245,6 +245,11 @@ export default StyleSheet.create({
     textAlign: 'center',
     paddingVertical: spacing.md,
   },
+  // Feltet, hvor en kode skrives - samme stil som koden selv, bare mindre.
+  kodeFelt: {
+    fontFamily: fonts.bodySemi,
+    letterSpacing: 4,
+  },
   kodeFlade: {
     backgroundColor: colors.mintSoft,
     borderRadius: radius.card,
@@ -328,6 +333,15 @@ export default StyleSheet.create({
     fontFamily: fonts.bodyMedium,
     fontSize: type.small,
     color: colors.mintDark,
+  },
+  // Som sektionRaekke, men med mindre luft over - til lister, hvor
+  // overskriften står lige under søgefeltet.
+  sektionRaekkeTaet: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'baseline',
+    marginTop: spacing.md,
+    marginBottom: spacing.md,
   },
   sektionAntal: {
     fontFamily: fonts.bodyMedium,
@@ -477,6 +491,87 @@ export default StyleSheet.create({
     letterSpacing: -0.72,
     color: colors.ink,
     marginBottom: spacing.xs,
+  },
+
+  // ---------- Produkter i formularen ----------
+  // To felter ved siden af hinanden, fx antal og pris.
+  feltRaekke: {
+    flexDirection: 'row',
+    gap: spacing.sm,
+  },
+  feltSmal: {
+    width: 80,
+  },
+  feltBred: {
+    flex: 1,
+  },
+
+  // De andre produkter på samme kvittering, som en kort liste med pil.
+  andetProdukt: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.sm,
+    backgroundColor: colors.white,
+    borderWidth: 1,
+    borderColor: colors.line,
+    borderRadius: radius.card,
+    paddingHorizontal: spacing.lg,
+    paddingVertical: spacing.md,
+    marginBottom: spacing.sm,
+  },
+
+  // Tekst til venstre og en kontakt til højre, fx "Del med husstanden".
+  skifteRaekke: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.md,
+    marginTop: spacing.lg,
+  },
+
+  // ---------- Popups ----------
+  // Lille popup midt på skærmen (fx "Speciel …").
+  modalBaggrund: {
+    flex: 1,
+    backgroundColor: colors.overlay,
+    justifyContent: 'center',
+    padding: spacing.lg,
+  },
+  modalBoks: {
+    backgroundColor: colors.page,
+    borderRadius: radius.card,
+    padding: spacing.lg,
+  },
+  // Ark, der glider op fra bunden (fx kvitteringens linjer).
+  modalBaggrundBund: {
+    flex: 1,
+    backgroundColor: colors.overlay,
+    justifyContent: 'flex-end',
+  },
+  modalArk: {
+    backgroundColor: colors.page,
+    borderTopLeftRadius: radius.card,
+    borderTopRightRadius: radius.card,
+    padding: spacing.lg,
+    paddingBottom: spacing.xxl,
+    maxHeight: '85%',
+  },
+  modalListe: {
+    flexGrow: 0,
+  },
+  modalKnapper: {
+    marginTop: spacing.lg,
+  },
+  // Én linje fra kvitteringen med en kontakt.
+  linjeRaekke: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.md,
+    paddingVertical: spacing.md,
+    borderBottomWidth: 1,
+    borderBottomColor: colors.line,
+  },
+  linjeTekst: {
+    flex: 1,
   },
 
   // ---------- Pladsholder for skærme i senere faser ----------

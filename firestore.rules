@@ -15,23 +15,28 @@ service cloud.firestore {
         && request.auth.uid in get(/databases/$(database)/documents/husstande/$(husstandId)).data.medlemmer;
     }
 
-    // Brugerprofil: kun brugeren selv. husstandId kan sættes ved oprettelse til en husstand,
-    // brugeren selv ejer (oprettes i samme batch), men skiftes derefter kun via Functions.
+    // Brugerprofil: kun brugeren selv. husstandId (den private husstand) sættes ved
+    // oprettelse til en husstand, brugeren selv ejer (oprettes i samme batch).
+    // faellesHusstandId sættes kun af Functions (opret, tilmeld, forlad), så ingen kan
+    // pege sig selv ind i en andens husstand. Brugeren må selv ændre navn og påmindelsestid.
     match /brugere/{uid} {
       allow read: if logget_ind() && request.auth.uid == uid;
       allow create: if logget_ind() && request.auth.uid == uid
+        && !('faellesHusstandId' in request.resource.data)
         && getAfter(/databases/$(database)/documents/husstande/$(request.resource.data.husstandId)).data.ejerId == uid;
       allow update: if logget_ind() && request.auth.uid == uid
-        && request.resource.data.husstandId == resource.data.husstandId;
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['navn', 'paamindelseTime']);
     }
 
     match /husstande/{husstandId} {
       allow read: if er_medlem(husstandId);
-      // En ny bruger opretter sin egen husstand, med sig selv som eneste medlem og uden premium.
+      // En ny bruger opretter sin egen, private husstand, med sig selv som eneste medlem
+      // og uden premium. Fælles husstande oprettes kun af Functions (opretHusstand).
       allow create: if logget_ind()
         && request.resource.data.ejerId == request.auth.uid
         && request.resource.data.medlemmer == [request.auth.uid]
-        && request.resource.data.premium == false;
+        && request.resource.data.premium == false
+        && request.resource.data.get('type', 'personlig') == 'personlig';
       // Medlemmer må kun omdøbe husstanden.
       allow update: if er_medlem(husstandId)
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['navn']);

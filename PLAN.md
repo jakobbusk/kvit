@@ -27,42 +27,53 @@ men gratis kvote dækker en prototype). Appen udvikles direkte mod projektet `kv
 
 ```
 brugere/{uid}
-  navn, email, husstandId, paamindelseTime (fx 9), oprettet
+  navn, email, husstandId (privat), faellesHusstandId (fælles, sættes kun af Functions),
+  paamindelseTime (fx 9), oprettet
 
 husstande/{husstandId}
-  navn, ejerId, medlemmer[], invitationskode, premium: bool, stripeKundeId, oprettet
+  type: "personlig" | "faelles", navn, ejerId, medlemmer[], medlemsnavne { uid: navn },
+  invitationskode (kun fælles), premium: bool, stripeKundeId, oprettet
 
-husstande/{husstandId}/kvitteringer/{kvitteringId}
-  titel                "MacBook Air 13\""
-  butik                "Elgiganten"
+husstande/{husstandId}/kvitteringer/{kvitteringId}      ← selve købet
+  butik                "Proshop"
   koebsdato            Timestamp
-  beloeb, valuta       8999, "DKK"
-  kategori             "Elektronik" | "Hvidevarer" | "Tøj" | "Møbler" | "Andet" ...
-  reklamationMaaneder  24   (reklamationsret, standard 24 i DK)
-  garantiMaaneder      12   (producentgaranti, AI-forslag)
-  udloeber             Timestamp (beregnet: senest udløbende frist)
+  total, valuta        2071.10, "DKK" (i alt inkl. moms)
+  reklamationMaaneder  24 | det kvitteringen selv nævner (fx 12) | speciel
   filUrl, filSti, filType ("billede" | "pdf")
   noter
   aiForeslaaet: bool, tilfoejetAf: uid, oprettet
+  produkter: [                                          ← én eller flere varer
+    { id, titel        "Logitech G PRO X Wireless"
+      antal, beloeb    1, 1147.00 (stykpris inkl. moms)
+      kategori         "Elektronik"
+      garantiMaaneder  0 | 36 | 60 | 120 | speciel
+      udloeber         Timestamp (senest af reklamationsret og garanti) }
+  ]
 ```
 
 Navnene i databasen er på dansk ligesom resten af koden (æ/ø/å skrives ae/oe/aa).
+Produkterne ligger som en liste i kvitteringen og ikke i deres egen samling: én kvittering gemmes
+samlet, reglerne er de samme, og listen filtreres alligevel i appen.
+
+Hver bruger har en privat husstand (kun brugeren selv) og kan være medlem af én fælles husstand.
+En kvittering ligger i den ene eller den anden - det vælges, når den gemmes ("Del med husstanden").
+Appen lytter på begge og viser dem som én liste.
 Security rules: kun brugere i `medlemmer` kan læse og skrive en husstands kvitteringer og filer.
 Feltet `premium` kan kun sættes af serveren (Stripe-webhooken).
 
 ## Skærme
 
-Fanebjælke: **Forside · Kvitteringer · + Tilføj · Frister · Profil**
+Fanebjælke: **Forside · Produkter · + Tilføj · Profil**
 
 | # | Skærm | Indhold |
 |---|---|---|
 | 1 | Login / Opret konto | Email og password. Ny bruger får automatisk en husstand |
-| 2 | Forside | Seneste kvitteringer og de næste frister |
-| 3 | Kvitteringer | Liste med søgning (titel, butik, kategori, beløb, dato) og kategorifilter |
+| 2 | Forside | De næste frister og de senest tilføjede produkter |
+| 3 | Produkter | Alle produkter, sorteret efter udløb: udløber snart / aktive / udløbet. Søgning (produkt, butik, beløb, dato) og kategorifilter |
 | 4 | Tilføj | Tag billede (`expo-image-picker`/`expo-camera`) eller vælg fil (`expo-document-picker`) |
-| 5 | Bekræft | AI-udfyldte felter, som brugeren retter og gemmer |
-| 6 | Detalje | Billede/PDF, felter, frister, redigér, slet og del (Share Sheet) |
-| 7 | Frister | Kvitteringer sorteret efter udløb: udløber snart / aktive / udløbet |
+| 5 | Bekræft | AI-udfyldte felter, popup til at vælge kvitteringens produkter, ret og gem |
+| 6 | Produkt | Fristen, reklamationsret og garanti, og under det kvitteringen: butik, dato, fil og de andre produkter. Ret, del og slet kvitteringen |
+| 7 | Ret kvittering | Samme formular som Tilføj |
 | 8 | Spørg Kvit (premium) | Chat: "Hvornår udløber garantien på min MacBook?" |
 | 9 | Profil & husstand | Invitationskode, medlemmer, tidspunkt for påmindelser, log ud |
 | 10 | Premium | Fordele og knappen "Abonnér", der åbner Stripe |
@@ -113,9 +124,36 @@ Hver fase slutter med noget, der kan vises og testes.
   så budgettet bygger på rigtige tal. Kvitteringer gemt med AI-hjælp får `aiForeslaaet: true`
 - Nøglen ligger i Firebase Secrets (`ANTHROPIC_API_KEY`) og aldrig i appen eller git
 
-**Fase 6 – Husstandsdeling**
-- Invitationskode på Profil. Callable function `tilmeldHusstand(kode)` tilføjer brugeren
-- Kvitteringer opdateres live hos alle medlemmer
+**Fase 5b – Flere produkter pr. kvittering** ✅
+En kvittering kan indeholde flere varer (fx en Proshop-faktura med strømforsyning, sensorer og headset).
+Garanti og frist hører til den enkelte vare, mens butik, dato, fil og reklamationsret hører til købet.
+- Datamodel som ovenfor. De gamle kvitteringer med ét felt `titel` slettes og oprettes forfra (testdata)
+- AI'en returnerer alle linjer på kvitteringen med `erVare` (fragt, gebyrer, pant og betaling er ikke varer),
+  antal, stykpris inkl. moms, kategori og garantiforslag. Den aflæser også, hvilken reklamationsret
+  kvitteringen nævner (fx "1 års reklamationsret")
+- Efter aflæsningen vises en popup med alle linjer, hvor varerne er slået til og resten fra.
+  Brugeren slår til og fra og trykker "Tilføj"
+- Formularen: købet øverst (fil, butik, dato, total, reklamationsret: 2 år / 1 år / Speciel …) og et
+  kort pr. produkt (titel, antal, beløb, kategori, garanti: Ingen / 3 / 5 / 10 år / Speciel …).
+  "Speciel …" åbner en popup, hvor antal måneder skrives. Produkter kan fjernes og tilføjes i hånden
+- Kvitteringer og Frister er slået sammen til én fane, **Produkter**: brugeren tænker i produkter
+  ("er mit headset dækket?"), ikke i kvitteringer. Listen er sorteret efter udløb og kan søges i
+  (produkt, butik, beløb, dato) og filtreres på kategori
+- Produktskærmen viser fristen øverst og kvitteringen under som bevis: butik, dato, fil og
+  "Også på kvitteringen" med de andre produkter. Kvitteringen rettes, deles og slettes herfra
+- Forside og påmindelser regner pr. produkt, og et tryk åbner produktskærmen. Udløber flere varer fra samme kvittering
+  samme dag, samles de i én notifikation ("Corsair CX750 og 2 andre: 30 dage tilbage")
+
+**Fase 6 – Husstandsdeling** ✅
+- Hver bruger beholder sin egen, private plads og kan derudover oprette eller melde sig ind i én fælles
+  husstand med en invitationskode på 6 tegn (Profil). Den fælles husstand har maks. 8 medlemmer
+- Ved hver kvittering vælges "Del med [husstand]" (standard: til, når man er med i en). Kun den, der har
+  tilføjet en delt kvittering, kan tage den ud igen. Filen flyttes med på serveren, så alle medlemmer kan åbne den
+- Cloud Functions: `opretHusstand`, `tilmeldHusstand(kode)`, `forladHusstand` og `flytFil`. Medlemslisten og
+  profilens `faellesHusstandId` kan kun ændres af dem (firestore.rules)
+- Profil viser medlemmernes navne, koden (med "Del koden") og "Forlad husstanden". Delte kvitteringer bliver i
+  husstanden, når man forlader den. Går ejeren, overtager det næste medlem. Er man den sidste, slettes husstanden
+- Delte kvitteringer opdateres live hos alle medlemmer, og alle får påmindelser om dem
 
 **Fase 7 – Stripe premium**
 - Payment Link i sandkasse åbnes med `?client_reference_id={husstandId}`

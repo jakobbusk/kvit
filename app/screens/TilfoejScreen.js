@@ -4,11 +4,15 @@
 // Samme skærm bruges til begge dele: under fanen "Tilføj" er den tom, og
 // åbnes den fra en kvittering med { id }, er felterne udfyldt på forhånd.
 //
+// En kvittering er ét køb med et eller flere produkter. Købet (butik, dato,
+// reklamationsret) står øverst, og under det et kort pr. produkt, fordi
+// garantien kan være forskellig på varerne.
+//
 // Billedet kommer først, fordi det var den rækkefølge, der virkede i
 // Bilagsmatch. Ved en ny kvittering uploades filen med det samme, og Kvits AI
-// (Claude via Cloud Functions) udfylder felterne. Formularen fungerer derefter
-// som bekræftelse: brugeren ser forslaget, retter og gemmer selv.
-// AI'en gemmer aldrig noget af sig selv.
+// (Claude via Cloud Functions) læser den. Brugeren vælger i en popup, hvilke
+// linjer der er produkter, og formularen fungerer derefter som bekræftelse:
+// brugeren retter og gemmer selv. AI'en gemmer aldrig noget af sig selv.
 
 import { useEffect, useRef, useState } from 'react';
 import {
@@ -22,34 +26,64 @@ import {
   ActivityIndicator,
   KeyboardAvoidingView,
   Platform,
+  Switch,
 } from 'react-native';
 import * as ImagePicker from 'expo-image-picker';
 import * as DocumentPicker from 'expo-document-picker';
 import { Ionicons } from '@expo/vector-icons';
 
+import { useBruger } from '../context/BrugerContext';
 import { useKvitteringer } from '../context/KvitteringContext';
-import { KATEGORIER } from '../services/kvitteringer';
+import { KATEGORIER, nytProduktId } from '../services/kvitteringer';
 import {
   REKLAMATIONSRET_MAANEDER,
-  beregnUdloeb,
   datoTilTekst,
-  formaterDato,
   tekstTilDato,
 } from '../services/frister';
 import { fejlTekst } from '../services/bruger';
 import { bedOmTilladelse } from '../services/paamindelser';
 import { laesKvittering } from '../services/ai';
+import ProduktFelter from '../components/ProduktFelter';
+import MaanedValg from '../components/MaanedValg';
+import MaanederModal from '../components/MaanederModal';
+import VaelgLinjerModal from '../components/VaelgLinjerModal';
 import styles from '../styles/styles';
 import { colors } from '../styles/theme';
 
-// Producentgaranti ud over de 2 års reklamationsret. 3 og 5 år er de mest
-// almindelige på elektronik og hvidevarer, 10 år ses fx på møbler og cykelstel.
-const GARANTI_VALG = [
-  { maaneder: 0, tekst: 'Ingen' },
-  { maaneder: 36, tekst: '3 år' },
-  { maaneder: 60, tekst: '5 år' },
-  { maaneder: 120, tekst: '10 år' },
+// Forbrugere har 2 års reklamationsret. Nogle kvitteringer nævner en kortere
+// (fx "1 års reklamationsret" på en faktura), og resten klares med "Speciel …".
+const REKLAMATION_VALG = [
+  { maaneder: REKLAMATIONSRET_MAANEDER, tekst: '2 år' },
+  { maaneder: 12, tekst: '1 år' },
 ];
+
+// Beløb vises med komma i felterne, som man skriver dem i Danmark.
+function beloebTilTekst(beloeb) {
+  return beloeb != null ? String(Math.round(beloeb * 100) / 100).replace('.', ',') : '';
+}
+
+// "4.999,95" eller "4999" -> 4999.95. Tomt felt -> null, ugyldigt -> NaN.
+function tekstTilBeloeb(tekst) {
+  if (!tekst.trim()) return null;
+  return Number(tekst.replace(/\./g, '').replace(',', '.'));
+}
+
+// Et produkt, som formularen holder det: tekstfelter som tekst.
+// fraAi markerer produkter fra AI'en, så de kan erstattes, hvis brugeren
+// vælger linjer igen - uden at røre dem, brugeren selv har tilføjet.
+function nytProdukt(felter = {}) {
+  return {
+    id: nytProduktId(),
+    titel: '',
+    antal: '1',
+    beloeb: '',
+    kategori: null,
+    garantiMaaneder: 0,
+    garantiBegrundelse: '',
+    fraAi: false,
+    ...felter,
+  };
+}
 
 export default function TilfoejScreen({ navigation, route }) {
   const {
@@ -60,41 +94,71 @@ export default function TilfoejScreen({ navigation, route }) {
     forberedFil,
     fjernUbrugtFil,
   } = useKvitteringer();
+  const { bruger, faellesHusstand } = useBruger();
 
   // Findes der et id, rettes en eksisterende kvittering.
   const redigerId = route.params?.id;
   const eksisterende = redigerId ? findKvittering(redigerId) : null;
 
   const [fil, setFil] = useState(null); // ny fil valgt på telefonen: { uri, mimeType, navn }
-  const [titel, setTitel] = useState('');
+
+  // Købet
   const [butik, setButik] = useState('');
-  const [beloeb, setBeloeb] = useState('');
   const [dato, setDato] = useState(datoTilTekst(new Date()));
-  const [kategori, setKategori] = useState(null);
-  const [garantiMaaneder, setGarantiMaaneder] = useState(0);
+  const [total, setTotal] = useState('');
+  const [reklamationMaaneder, setReklamationMaaneder] = useState(REKLAMATIONSRET_MAANEDER);
   const [noter, setNoter] = useState('');
+  // Del med den fælles husstand. Er man med i en, er det standard - det er
+  // jo derfor, man har en. Kun vist, når man er med i en husstand.
+  const [delt, setDelt] = useState(Boolean(faellesHusstand));
+
+  // Produkterne på kvitteringen
+  const [produkter, setProdukter] = useState([nytProdukt()]);
+
   const [gemmer, setGemmer] = useState(false);
 
   // AI-aflæsning af en ny kvittering:
   // null | 'laeser' | 'udfyldt' | 'ikkeKvittering' | 'fejl'
   const [aiStatus, setAiStatus] = useState(null);
   const [aiForslag, setAiForslag] = useState(null);
+  // Popuppen med kvitteringens linjer
+  const [visLinjer, setVisLinjer] = useState(false);
+  // Popuppen til "Speciel …": { type: 'reklamation' } eller { type: 'garanti', id }
+  const [speciel, setSpeciel] = useState(null);
   // Filen, når den er uploadet: { filUrl, filSti, filType }.
   const [uploadet, setUploadet] = useState(null);
   // Tæller op for hver ny fil, så svaret på en gammel fil ignoreres, hvis
   // brugeren har nået at vælge en anden imens.
   const laesningNr = useRef(0);
 
+  // Tilføj-fanen lever hele tiden, så standardvalget følger med, når man
+  // melder sig ind i eller ud af en husstand.
+  const faellesId = faellesHusstand?.id;
+  useEffect(() => {
+    if (!redigerId) setDelt(Boolean(faellesId));
+  }, [faellesId, redigerId]);
+
   // Udfyld felterne, når en eksisterende kvittering åbnes.
   useEffect(() => {
     if (!eksisterende) return;
-    setTitel(eksisterende.titel ?? '');
     setButik(eksisterende.butik ?? '');
-    setBeloeb(eksisterende.beloeb != null ? String(eksisterende.beloeb).replace('.', ',') : '');
     setDato(datoTilTekst(eksisterende.koebsdato));
-    setKategori(eksisterende.kategori ?? null);
-    setGarantiMaaneder(eksisterende.garantiMaaneder ?? 0);
+    setTotal(beloebTilTekst(eksisterende.total));
+    setReklamationMaaneder(eksisterende.reklamationMaaneder ?? REKLAMATIONSRET_MAANEDER);
     setNoter(eksisterende.noter ?? '');
+    setDelt(Boolean(eksisterende.delt));
+    setProdukter(
+      (eksisterende.produkter ?? []).map((p) =>
+        nytProdukt({
+          id: p.id,
+          titel: p.titel ?? '',
+          antal: String(p.antal ?? 1),
+          beloeb: beloebTilTekst(p.beloeb),
+          kategori: p.kategori ?? null,
+          garantiMaaneder: p.garantiMaaneder ?? 0,
+        })
+      )
+    );
     // Kun når en ny kvittering åbnes - ikke hver gang listen opdateres,
     // ellers ville brugerens rettelser blive overskrevet undervejs.
   }, [redigerId]);
@@ -103,16 +167,60 @@ export default function TilfoejScreen({ navigation, route }) {
     laesningNr.current += 1;
     setAiStatus(null);
     setAiForslag(null);
+    setVisLinjer(false);
     setUploadet(null);
     setFil(null);
-    setTitel('');
     setButik('');
-    setBeloeb('');
     setDato(datoTilTekst(new Date()));
-    setKategori(null);
-    setGarantiMaaneder(0);
+    setTotal('');
+    setReklamationMaaneder(REKLAMATIONSRET_MAANEDER);
     setNoter('');
+    setDelt(Boolean(faellesHusstand));
+    setProdukter([nytProdukt()]);
   }
+
+  // ---------- Produkter ----------
+
+  function aendrProdukt(id, felt, vaerdi) {
+    setProdukter((nu) => nu.map((p) => (p.id === id ? { ...p, [felt]: vaerdi } : p)));
+  }
+
+  function fjernProdukt(id) {
+    setProdukter((nu) => nu.filter((p) => p.id !== id));
+  }
+
+  function tilfoejProdukt() {
+    setProdukter((nu) => [...nu, nytProdukt()]);
+  }
+
+  // Linjerne, brugeren slog til i popuppen, bliver til produkter. Tomme
+  // produkter og tidligere AI-produkter erstattes, mens produkter, brugeren
+  // selv har skrevet, bliver stående.
+  function tilfoejLinjer(linjer) {
+    const nye = linjer.map((linje) =>
+      nytProdukt({
+        titel: linje.titel,
+        antal: String(linje.antal || 1),
+        beloeb: beloebTilTekst(linje.beloeb),
+        kategori: KATEGORIER.includes(linje.kategori) ? linje.kategori : 'Andet',
+        garantiMaaneder: linje.garantiMaaneder || 0,
+        garantiBegrundelse: linje.garantiBegrundelse,
+        fraAi: true,
+      })
+    );
+    setProdukter((nu) => [...nu.filter((p) => !p.fraAi && p.titel.trim()), ...nye]);
+    setVisLinjer(false);
+  }
+
+  // ---------- Speciel reklamationsret eller garanti ----------
+
+  function gemSpeciel(maaneder) {
+    if (speciel?.type === 'reklamation') setReklamationMaaneder(maaneder);
+    if (speciel?.type === 'garanti') aendrProdukt(speciel.id, 'garantiMaaneder', maaneder);
+    setSpeciel(null);
+  }
+
+  // ---------- Fil og AI ----------
 
   async function tagBillede() {
     // Kameraet kræver brugerens tilladelse første gang.
@@ -189,9 +297,10 @@ export default function TilfoejScreen({ navigation, route }) {
         setAiStatus('ikkeKvittering');
         return;
       }
-      udfyldFraForslag(forslag);
+      udfyldKoeb(forslag);
       setAiForslag(forslag);
       setAiStatus('udfyldt');
+      if (forslag.linjer?.length > 0) setVisLinjer(true);
     } catch (fejl) {
       if (nr !== laesningNr.current) return;
       console.warn('AI-aflæsning fejlede', fejl?.code, fejl?.message);
@@ -199,85 +308,110 @@ export default function TilfoejScreen({ navigation, route }) {
     }
   }
 
-  // Lægger AI'ens forslag ind i felterne. Et felt, brugeren selv har
-  // skrevet i, overskrives ikke - kun tomme felter, standardværdier og
+  // Lægger AI'ens forslag til købet ind i felterne. Et felt, brugeren selv
+  // har skrevet i, overskrives ikke - kun tomme felter, standardværdier og
   // værdier fra et tidligere forslag.
-  function udfyldFraForslag(forslag) {
+  function udfyldKoeb(forslag) {
     const forrige = aiForslag ?? {};
     const idag = datoTilTekst(new Date());
     const uroert = (nu, standard, forrigeVaerdi) =>
       nu === standard || (forrigeVaerdi != null && nu === forrigeVaerdi);
 
-    if (forslag.titel) {
-      setTitel((nu) => (uroert(nu, '', forrige.titel) ? forslag.titel : nu));
-    }
     if (forslag.butik) {
       setButik((nu) => (uroert(nu, '', forrige.butik) ? forslag.butik : nu));
     }
-    if (forslag.beloeb != null) {
-      const tekst = String(forslag.beloeb).replace('.', ',');
-      const forrigeTekst = forrige.beloeb != null ? String(forrige.beloeb).replace('.', ',') : null;
-      setBeloeb((nu) => (uroert(nu, '', forrigeTekst) ? tekst : nu));
+    if (forslag.total != null) {
+      const forrigeTekst = forrige.total != null ? beloebTilTekst(forrige.total) : null;
+      setTotal((nu) => (uroert(nu, '', forrigeTekst) ? beloebTilTekst(forslag.total) : nu));
     }
     // Datoen bruges kun, hvis den er gyldig og ikke ligger i fremtiden.
-    const dato = forslag.koebsdato ? tekstTilDato(forslag.koebsdato) : null;
-    if (dato && dato <= new Date()) {
+    const koebsdato = forslag.koebsdato ? tekstTilDato(forslag.koebsdato) : null;
+    if (koebsdato && koebsdato <= new Date()) {
       setDato((nu) => (uroert(nu, idag, forrige.koebsdato) ? forslag.koebsdato : nu));
     }
-    if (KATEGORIER.includes(forslag.kategori)) {
-      setKategori((nu) => (uroert(nu, null, forrige.kategori) ? forslag.kategori : nu));
-    }
-    if (GARANTI_VALG.some((valg) => valg.maaneder === forslag.garantiMaaneder)) {
-      setGarantiMaaneder((nu) =>
-        uroert(nu, 0, forrige.garantiMaaneder) ? forslag.garantiMaaneder : nu
+    if (forslag.reklamationMaaneder > 0) {
+      setReklamationMaaneder((nu) =>
+        uroert(nu, REKLAMATIONSRET_MAANEDER, forrige.reklamationMaaneder)
+          ? forslag.reklamationMaaneder
+          : nu
       );
     }
   }
 
+  // ---------- Gem ----------
+
   async function gem() {
     const koebsdato = tekstTilDato(dato);
-
-    if (!titel.trim()) {
-      Alert.alert('Manglende titel', 'Skriv hvad du har købt, fx "Vaskemaskine".');
-      return;
-    }
     if (!koebsdato) {
       Alert.alert('Ugyldig dato', 'Skriv købsdatoen som ÅÅÅÅ-MM-DD, fx 2026-11-15.');
       return;
     }
-    if (!kategori) {
-      Alert.alert('Vælg kategori', 'Vælg den kategori, der passer bedst.');
+
+    const totalTal = tekstTilBeloeb(total);
+    if (Number.isNaN(totalTal)) {
+      Alert.alert('Ugyldigt beløb', 'Skriv beløbet i alt som et tal, fx 4999 eller 4.999,95.');
       return;
     }
 
-    const tal = beloeb.trim() ? Number(beloeb.replace(/\./g, '').replace(',', '.')) : null;
-    if (tal != null && Number.isNaN(tal)) {
-      Alert.alert('Ugyldigt beløb', 'Skriv beløbet som et tal, fx 4999 eller 4.999,95.');
+    if (produkter.length === 0) {
+      Alert.alert('Ingen produkter', 'Tilføj mindst ét produkt fra kvitteringen.');
       return;
     }
+
+    const gemteProdukter = [];
+    for (const [index, p] of produkter.entries()) {
+      const navn = p.titel.trim() || `produkt ${index + 1}`;
+      if (!p.titel.trim()) {
+        Alert.alert('Manglende navn', `Skriv hvad ${navn} er, fx "Vaskemaskine".`);
+        return;
+      }
+      if (!p.kategori) {
+        Alert.alert('Vælg kategori', `Vælg en kategori til ${navn}.`);
+        return;
+      }
+      const antal = p.antal.trim() ? Number(p.antal) : 1;
+      if (!Number.isInteger(antal) || antal < 1) {
+        Alert.alert('Ugyldigt antal', `Skriv antallet af ${navn} som et helt tal.`);
+        return;
+      }
+      const beloeb = tekstTilBeloeb(p.beloeb);
+      if (Number.isNaN(beloeb)) {
+        Alert.alert('Ugyldig pris', `Skriv prisen på ${navn} som et tal, fx 4999 eller 4.999,95.`);
+        return;
+      }
+      gemteProdukter.push({
+        id: p.id,
+        titel: p.titel.trim(),
+        antal,
+        beloeb,
+        kategori: p.kategori,
+        garantiMaaneder: p.garantiMaaneder,
+      });
+    }
+
+    // Er beløbet i alt ikke udfyldt, bruges summen af produkterne.
+    const sum = gemteProdukter.reduce((s, p) => s + (p.beloeb ?? 0) * p.antal, 0);
 
     const felter = {
-      titel: titel.trim(),
       butik: butik.trim(),
-      beloeb: tal,
       koebsdato,
-      kategori,
-      reklamationMaaneder: REKLAMATIONSRET_MAANEDER,
-      garantiMaaneder,
+      total: totalTal ?? (sum > 0 ? Math.round(sum * 100) / 100 : null),
+      reklamationMaaneder,
       noter: noter.trim(),
       aiForeslaaet: aiStatus === 'udfyldt',
+      produkter: gemteProdukter,
     };
 
     setGemmer(true);
     try {
       if (eksisterende) {
-        await redigerKvittering(eksisterende, felter, fil);
+        await redigerKvittering(eksisterende, felter, fil, delt);
         navigation.goBack();
       } else {
         // Er filen allerede uploadet til AI'en, genbruges den.
-        const id = await tilfoejKvittering(felter, uploadet ?? fil);
+        const id = await tilfoejKvittering(felter, uploadet ?? fil, delt);
         nulstil();
-        navigation.navigate('KvitteringDetalje', { id });
+        navigation.navigate('Produkt', { kvitteringId: id, produktId: gemteProdukter[0].id });
 
         // Lige efter den første gemte kvittering spørger vi om lov til
         // påmindelser. Her giver det mening for brugeren, hvad de skal bruges
@@ -301,11 +435,9 @@ export default function TilfoejScreen({ navigation, route }) {
       ? { uri: eksisterende.filUrl, erPdf: eksisterende.filType === 'pdf', navn: 'Gemt PDF' }
       : null;
 
-  // Fristen beregnes løbende, så brugeren kan se effekten af garantien.
   const koebsdato = tekstTilDato(dato);
-  const udloeber = koebsdato
-    ? beregnUdloeb(koebsdato, REKLAMATIONSRET_MAANEDER, garantiMaaneder)
-    : null;
+  const specielProdukt =
+    speciel?.type === 'garanti' ? produkter.find((p) => p.id === speciel.id) : null;
 
   return (
     <KeyboardAvoidingView
@@ -332,7 +464,7 @@ export default function TilfoejScreen({ navigation, route }) {
               </Text>
             </View>
           ) : (
-            <Image source={{ uri: visFil.uri }} style={styles.bilagBillede} resizeMode="cover" />
+            <Image source={{ uri: visFil.uri }} style={styles.bilagBillede} resizeMode="contain" />
           )
         ) : (
           <View style={styles.bilagPlaceholder}>
@@ -368,11 +500,13 @@ export default function TilfoejScreen({ navigation, route }) {
             <Text style={styles.fristBoksTekst}>
               Kvit har udfyldt felterne. Tjek dem, før du gemmer.
             </Text>
-            {aiForslag?.garantiBegrundelse ? (
-              <Text style={[styles.kortMeta, styles.aiBegrundelse]}>
-                Garanti: {aiForslag.garantiBegrundelse}
-              </Text>
-            ) : null}
+            {aiForslag?.linjer?.length > 0 && (
+              <Pressable onPress={() => setVisLinjer(true)} accessibilityRole="button">
+                <Text style={[styles.sektionLink, styles.aiBegrundelse]}>
+                  Vælg produkter fra kvitteringen igen
+                </Text>
+              </Pressable>
+            )}
           </View>
         )}
         {(aiStatus === 'fejl' || aiStatus === 'ikkeKvittering') && (
@@ -385,14 +519,10 @@ export default function TilfoejScreen({ navigation, route }) {
           </View>
         )}
 
-        <Text style={styles.label}>Hvad har du købt?</Text>
-        <TextInput
-          style={styles.input}
-          value={titel}
-          onChangeText={setTitel}
-          placeholder="Fx Vaskemaskine eller MacBook Air"
-          placeholderTextColor={colors.muted2}
-        />
+        {/* ---------- Købet ---------- */}
+        <View style={styles.sektionRaekke}>
+          <Text style={styles.overskrift}>Købet</Text>
+        </View>
 
         <Text style={styles.label}>Butik</Text>
         <TextInput
@@ -403,70 +533,85 @@ export default function TilfoejScreen({ navigation, route }) {
           placeholderTextColor={colors.muted2}
         />
 
-        <Text style={styles.label}>Beløb (kr.)</Text>
-        <TextInput
-          style={styles.input}
-          value={beloeb}
-          onChangeText={setBeloeb}
-          keyboardType="decimal-pad"
-          placeholder="Fx 4999"
-          placeholderTextColor={colors.muted2}
-        />
-
-        <Text style={styles.label}>Købsdato</Text>
-        <TextInput
-          style={styles.input}
-          value={dato}
-          onChangeText={setDato}
-          placeholder="ÅÅÅÅ-MM-DD"
-          placeholderTextColor={colors.muted2}
-          keyboardType="numbers-and-punctuation"
-        />
-
-        <Text style={styles.label}>Kategori</Text>
-        <View style={styles.chipRaekke}>
-          {KATEGORIER.map((navn) => (
-            <Pressable
-              key={navn}
-              style={[styles.chip, kategori === navn && styles.segmentValgt]}
-              onPress={() => setKategori(navn)}
-              accessibilityRole="button"
-            >
-              <Text style={[styles.segmentTekst, kategori === navn && styles.segmentTekstValgt]}>
-                {navn}
-              </Text>
-            </Pressable>
-          ))}
+        <View style={styles.feltRaekke}>
+          <View style={styles.feltBred}>
+            <Text style={styles.label}>Købsdato</Text>
+            <TextInput
+              style={styles.input}
+              value={dato}
+              onChangeText={setDato}
+              placeholder="ÅÅÅÅ-MM-DD"
+              placeholderTextColor={colors.muted2}
+              keyboardType="numbers-and-punctuation"
+            />
+          </View>
+          <View style={styles.feltBred}>
+            <Text style={styles.label}>I alt (kr.)</Text>
+            <TextInput
+              style={styles.input}
+              value={total}
+              onChangeText={setTotal}
+              keyboardType="decimal-pad"
+              placeholder="Fx 4999"
+              placeholderTextColor={colors.muted2}
+            />
+          </View>
         </View>
 
-        <Text style={styles.label}>Producentgaranti</Text>
-        <View style={styles.chipRaekke}>
-          {GARANTI_VALG.map((valg) => (
-            <Pressable
-              key={valg.maaneder}
-              style={[styles.chip, garantiMaaneder === valg.maaneder && styles.segmentValgt]}
-              onPress={() => setGarantiMaaneder(valg.maaneder)}
-              accessibilityRole="button"
-            >
-              <Text
-                style={[
-                  styles.segmentTekst,
-                  garantiMaaneder === valg.maaneder && styles.segmentTekstValgt,
-                ]}
-              >
-                {valg.tekst}
-              </Text>
-            </Pressable>
-          ))}
+        <Text style={styles.label}>Reklamationsret</Text>
+        <MaanedValg
+          valg={REKLAMATION_VALG}
+          vaerdi={reklamationMaaneder}
+          onVaelg={setReklamationMaaneder}
+          onSpeciel={() => setSpeciel({ type: 'reklamation' })}
+        />
+        {aiForslag?.reklamationBegrundelse ? (
+          <Text style={styles.kortMeta}>Kvit: {aiForslag.reklamationBegrundelse}</Text>
+        ) : null}
+
+        {/* ---------- Produkter ---------- */}
+        <View style={styles.sektionRaekke}>
+          <Text style={styles.overskrift}>Produkter</Text>
+          <Text style={styles.sektionAntal}>{produkter.length}</Text>
         </View>
 
-        {udloeber && (
-          <View style={styles.fristBoks}>
-            <Text style={styles.fristBoksTekst}>
-              {garantiMaaneder > REKLAMATIONSRET_MAANEDER
-                ? `Dækket af producentgaranti til ${formaterDato(udloeber)}.`
-                : `Dækket af 2 års reklamationsret til ${formaterDato(udloeber)}.`}
-            </Text>
+        {produkter.map((produkt, index) => (
+          <ProduktFelter
+            key={produkt.id}
+            produkt={produkt}
+            nummer={index + 1}
+            koebsdato={koebsdato}
+            reklamationMaaneder={reklamationMaaneder}
+            onAendr={(felt, vaerdi) => aendrProdukt(produkt.id, felt, vaerdi)}
+            onSpecielGaranti={() => setSpeciel({ type: 'garanti', id: produkt.id })}
+            onFjern={produkter.length > 1 ? () => fjernProdukt(produkt.id) : null}
+          />
+        ))}
+
+        <Pressable
+          style={({ pressed }) => [styles.knapSekundaer, pressed && styles.knapSekundaerPressed]}
+          onPress={tilfoejProdukt}
+        >
+          <Text style={[styles.knapSekundaerTekst, styles.knapTekstPolstret]}>Tilføj produkt</Text>
+        </Pressable>
+
+        {/* Kun den, der har tilføjet en delt kvittering, kan tage den ud af
+            husstanden igen - de andre medlemmer har den jo også. */}
+        {faellesHusstand && (!eksisterende || eksisterende.tilfoejetAf === bruger.uid) && (
+          <View style={styles.skifteRaekke}>
+            <View style={styles.linjeTekst}>
+              <Text style={styles.body}>Del med {faellesHusstand.navn}</Text>
+              <Text style={styles.kortMeta}>
+                {delt
+                  ? 'Alle i husstanden kan se kvitteringen og får påmindelser om den.'
+                  : 'Kun du kan se kvitteringen.'}
+              </Text>
+            </View>
+            <Switch
+              value={delt}
+              onValueChange={setDelt}
+              trackColor={{ true: colors.mint, false: colors.line }}
+            />
           </View>
         )}
 
@@ -501,6 +646,26 @@ export default function TilfoejScreen({ navigation, route }) {
           )}
         </Pressable>
       </ScrollView>
+
+      <VaelgLinjerModal
+        synlig={visLinjer}
+        linjer={aiForslag?.linjer ?? []}
+        onTilfoej={tilfoejLinjer}
+        onLuk={() => setVisLinjer(false)}
+      />
+
+      <MaanederModal
+        synlig={speciel !== null}
+        titel={speciel?.type === 'reklamation' ? 'Speciel reklamationsret' : 'Speciel garanti'}
+        forklaring={
+          speciel?.type === 'reklamation'
+            ? 'Hvor mange måneder efter købet kan der reklameres?'
+            : `Hvor mange måneders producentgaranti har ${specielProdukt?.titel || 'produktet'}?`
+        }
+        vaerdi={speciel?.type === 'reklamation' ? reklamationMaaneder : specielProdukt?.garantiMaaneder}
+        onGem={gemSpeciel}
+        onLuk={() => setSpeciel(null)}
+      />
     </KeyboardAvoidingView>
   );
 }

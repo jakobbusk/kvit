@@ -7,7 +7,7 @@
 // log ind-skærmen. Er man logget ind, ser man fanebjælken. Skiftet sker
 // automatisk, når Firebase melder ændringen - skærmene navigerer ikke selv.
 //
-// Et tryk på en påmindelse åbner kvitteringen. Det håndteres også her,
+// Et tryk på en påmindelse åbner produktet. Det håndteres også her,
 // fordi det kan ske, før nogen skærm er vist (når appen var lukket).
 
 import { useEffect, useRef, useState } from 'react';
@@ -37,11 +37,10 @@ import { fejlTekst } from './services/bruger';
 import { opsaetNotifikationer } from './services/paamindelser';
 import LogIndScreen from './screens/LogIndScreen';
 import ForsideScreen from './screens/ForsideScreen';
-import KvitteringerScreen from './screens/KvitteringerScreen';
+import ProdukterScreen from './screens/ProdukterScreen';
 import TilfoejScreen from './screens/TilfoejScreen';
-import FristerScreen from './screens/FristerScreen';
 import ProfilScreen from './screens/ProfilScreen';
-import KvitteringDetaljeScreen from './screens/KvitteringDetaljeScreen';
+import ProduktScreen from './screens/ProduktScreen';
 import styles from './styles/styles';
 import { colors, fonts, type, tracking } from './styles/theme';
 
@@ -74,9 +73,8 @@ const headerStil = {
 // Ikon til hver fane: udfyldt når fanen er valgt, ellers kun omrids.
 const IKONER = {
   Forside: 'home',
-  Kvitteringer: 'receipt',
+  Produkter: 'cube',
   Tilfoej: 'add-circle',
-  Frister: 'time',
   Profil: 'person',
 };
 
@@ -99,13 +97,8 @@ function Faner() {
       })}
     >
       <Fane.Screen name="Forside" component={ForsideScreen} options={{ title: 'Forside' }} />
-      <Fane.Screen
-        name="Kvitteringer"
-        component={KvitteringerScreen}
-        options={{ title: 'Kvitteringer' }}
-      />
+      <Fane.Screen name="Produkter" component={ProdukterScreen} options={{ title: 'Produkter' }} />
       <Fane.Screen name="Tilfoej" component={TilfoejScreen} options={{ title: 'Tilføj' }} />
-      <Fane.Screen name="Frister" component={FristerScreen} options={{ title: 'Frister' }} />
       <Fane.Screen name="Profil" component={ProfilScreen} options={{ title: 'Profil' }} />
     </Fane.Navigator>
   );
@@ -133,11 +126,11 @@ function Navigation({ navigationKlar }) {
     if (svar.actionIdentifier !== Notifications.DEFAULT_ACTION_IDENTIFIER) return;
 
     const notifikationId = svar.notification.request.identifier;
-    const kvitteringId = svar.notification.request.content.data?.kvitteringId;
+    const { kvitteringId, produktId } = svar.notification.request.content.data ?? {};
     if (!kvitteringId || aabnet.current === notifikationId) return;
 
     aabnet.current = notifikationId;
-    navigationRef.navigate('KvitteringDetalje', { id: kvitteringId });
+    navigationRef.navigate('Produkt', { kvitteringId, produktId });
   }, [svar, klar]);
 
   if (!indlaest) return null;
@@ -166,7 +159,7 @@ function Navigation({ navigationKlar }) {
     );
   }
 
-  // Logget ind: fanerne nederst, og kvitteringens detaljer og redigering
+  // Logget ind: fanerne nederst, og produktet og redigering af kvitteringen
   // lægger sig ovenpå fanerne med en tilbage-knap. KvitteringProvider ligger
   // her, fordi kvitteringerne hører til husstanden, som først kendes nu.
   return (
@@ -179,11 +172,7 @@ function Navigation({ navigationKlar }) {
         }}
       >
         <Stack.Screen name="Faner" component={Faner} options={{ headerShown: false }} />
-        <Stack.Screen
-          name="KvitteringDetalje"
-          component={KvitteringDetaljeScreen}
-          options={{ title: 'Kvittering' }}
-        />
+        <Stack.Screen name="Produkt" component={ProduktScreen} options={{ title: 'Produkt' }} />
         <Stack.Screen
           name="RedigerKvittering"
           component={TilfoejScreen}
