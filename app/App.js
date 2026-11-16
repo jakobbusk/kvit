@@ -6,16 +6,20 @@
 // Navigationen har to tilstande: er man ikke logget ind, ser man kun
 // log ind-skærmen. Er man logget ind, ser man fanebjælken. Skiftet sker
 // automatisk, når Firebase melder ændringen - skærmene navigerer ikke selv.
+//
+// Et tryk på en påmindelse åbner kvitteringen. Det håndteres også her,
+// fordi det kan ske, før nogen skærm er vist (når appen var lukket).
 
-import { useEffect } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { View, Text, ActivityIndicator } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
-import { NavigationContainer } from '@react-navigation/native';
+import { NavigationContainer, createNavigationContainerRef } from '@react-navigation/native';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
 import { Ionicons } from '@expo/vector-icons';
 import { StatusBar } from 'expo-status-bar';
 import * as SplashScreen from 'expo-splash-screen';
+import * as Notifications from 'expo-notifications';
 import {
   useFonts,
   IBMPlexSerif_500Medium,
@@ -30,6 +34,7 @@ import {
 import { BrugerProvider, useBruger } from './context/BrugerContext';
 import { KvitteringProvider } from './context/KvitteringContext';
 import { fejlTekst } from './services/bruger';
+import { opsaetNotifikationer } from './services/paamindelser';
 import LogIndScreen from './screens/LogIndScreen';
 import ForsideScreen from './screens/ForsideScreen';
 import KvitteringerScreen from './screens/KvitteringerScreen';
@@ -43,6 +48,12 @@ import { colors, fonts, type, tracking } from './styles/theme';
 // Hold splash-skærmen fremme, indtil fonte og login er klar, så teksten ikke
 // "hopper" fra systemfont til IBM Plex, og log ind-skærmen ikke blinker forbi.
 SplashScreen.preventAutoHideAsync();
+
+// Skal sættes, før den første notifikation kan nå at komme.
+opsaetNotifikationer();
+
+// Gør det muligt at navigere uden for en skærm - her fra et tryk på en notifikation.
+const navigationRef = createNavigationContainerRef();
 
 const Stack = createNativeStackNavigator();
 const Fane = createBottomTabNavigator();
@@ -101,13 +112,33 @@ function Faner() {
 }
 
 // Vælger mellem log ind og fanerne ud fra, om nogen er logget ind.
-function Navigation() {
+function Navigation({ navigationKlar }) {
   const { bruger, profil, husstand, indlaest, fejl } = useBruger();
 
   // Splash-skærmen må først forsvinde, når vi ved, hvem der er logget ind.
   useEffect(() => {
     if (indlaest) SplashScreen.hideAsync();
   }, [indlaest]);
+
+  // Den seneste notifikation, brugeren har trykket på - også den, der
+  // startede appen. Først når husstanden er hentet, findes skærmen med
+  // kvitteringen, så indtil da venter vi. Hver notifikation åbnes kun én
+  // gang, ellers ville den åbne igen efter log ud og log ind.
+  const svar = Notifications.useLastNotificationResponse();
+  const aabnet = useRef(null);
+  const klar = Boolean(bruger && husstand && navigationKlar);
+
+  useEffect(() => {
+    if (!svar || !klar || !navigationRef.isReady()) return;
+    if (svar.actionIdentifier !== Notifications.DEFAULT_ACTION_IDENTIFIER) return;
+
+    const notifikationId = svar.notification.request.identifier;
+    const kvitteringId = svar.notification.request.content.data?.kvitteringId;
+    if (!kvitteringId || aabnet.current === notifikationId) return;
+
+    aabnet.current = notifikationId;
+    navigationRef.navigate('KvitteringDetalje', { id: kvitteringId });
+  }, [svar, klar]);
 
   if (!indlaest) return null;
 
@@ -172,14 +203,17 @@ export default function App() {
     IBMPlexSans_600SemiBold,
   });
 
+  // Navigationen kan først tage imod navigate(), når den er tegnet første gang.
+  const [navigationKlar, setNavigationKlar] = useState(false);
+
   if (!fontsLoaded) return null;
 
   return (
     <SafeAreaProvider>
       <BrugerProvider>
-        <NavigationContainer>
+        <NavigationContainer ref={navigationRef} onReady={() => setNavigationKlar(true)}>
           <StatusBar style="dark" />
-          <Navigation />
+          <Navigation navigationKlar={navigationKlar} />
         </NavigationContainer>
       </BrugerProvider>
     </SafeAreaProvider>

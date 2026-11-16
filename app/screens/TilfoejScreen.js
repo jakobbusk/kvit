@@ -35,6 +35,7 @@ import {
   tekstTilDato,
 } from '../services/frister';
 import { fejlTekst } from '../services/bruger';
+import { bedOmTilladelse } from '../services/paamindelser';
 import styles from '../styles/styles';
 import { colors } from '../styles/theme';
 
@@ -48,7 +49,8 @@ const GARANTI_VALG = [
 ];
 
 export default function TilfoejScreen({ navigation, route }) {
-  const { tilfoejKvittering, redigerKvittering, findKvittering } = useKvitteringer();
+  const { tilfoejKvittering, redigerKvittering, findKvittering, opdaterPaamindelser } =
+    useKvitteringer();
 
   // Findes der et id, rettes en eksisterende kvittering.
   const redigerId = route.params?.id;
@@ -178,6 +180,14 @@ export default function TilfoejScreen({ navigation, route }) {
         const id = await tilfoejKvittering(felter, fil);
         nulstil();
         navigation.navigate('KvitteringDetalje', { id });
+
+        // Lige efter den første gemte kvittering spørger vi om lov til
+        // påmindelser. Her giver det mening for brugeren, hvad de skal bruges
+        // til - ved første opstart ville spørgsmålet komme ud af det blå.
+        // Har brugeren allerede svaret, sker der ingenting.
+        bedOmTilladelse()
+          .then((svar) => svar === 'tilladt' && opdaterPaamindelser())
+          .catch(() => {});
       }
     } catch (fejl) {
       Alert.alert('Kunne ikke gemme kvitteringen', fejlTekst(fejl));

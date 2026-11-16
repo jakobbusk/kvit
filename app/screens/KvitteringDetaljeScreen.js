@@ -5,7 +5,16 @@
 // telefonen med kundeservice. Derfor står fristen og købsdatoen øverst,
 // og kvitteringen kan deles videre direkte herfra.
 
-import { View, Text, Pressable, ScrollView, Image, Alert, Share } from 'react-native';
+import {
+  View,
+  Text,
+  Pressable,
+  ScrollView,
+  Image,
+  Alert,
+  Share,
+  ActivityIndicator,
+} from 'react-native';
 import * as WebBrowser from 'expo-web-browser';
 import { Ionicons } from '@expo/vector-icons';
 
@@ -29,9 +38,19 @@ function Raekke({ noegle, vaerdi }) {
 export default function KvitteringDetaljeScreen({ route, navigation }) {
   // route.params svarer til useParams() i React Router.
   const { id } = route.params;
-  const { findKvittering, fjernKvittering } = useKvitteringer();
+  const { findKvittering, fjernKvittering, indlaest } = useKvitteringer();
 
   const kvittering = findKvittering(id);
+
+  // Åbnes skærmen fra en påmindelse, mens appen starter, er listen måske
+  // ikke hentet endnu. Så venter vi i stedet for at sige, at den mangler.
+  if (!indlaest) {
+    return (
+      <View style={styles.centreret}>
+        <ActivityIndicator color={colors.mintDark} />
+      </View>
+    );
+  }
 
   // Kan ske, hvis et andet medlem af husstanden har slettet kvitteringen.
   if (!kvittering) {

@@ -27,7 +27,8 @@ app/                       Expo-appen
   services/firebase.js     forbindelsen til Firebase
   services/bruger.js       login, konto og husstand
   services/kvitteringer.js kvitteringer i Firestore og filer i Storage
-  services/frister.js      beregning af reklamationsret, garanti og datoer
+  services/frister.js      beregning af reklamationsret, garanti, datoer og hvornår der skal mindes om hvad
+  services/paamindelser.js lokale notifikationer om frister (expo-notifications)
   screens/                 én fil pr. skærm
   components/              små dele, der bruges på flere skærme (kvitteringskort, fristbadge)
   styles/theme.js          design-tokens (farver, fonte, afstande)

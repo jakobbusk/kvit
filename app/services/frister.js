@@ -12,8 +12,12 @@
 export const REKLAMATIONSRET_MAANEDER = 24;
 
 // Antal dage før udløb, hvor en frist regnes som "snart". Samme grænse
-// bruges senere til påmindelserne i fase 4.
+// bruges til den første påmindelse.
 export const SNART_DAGE = 30;
+
+// Påmindelser sendes 30 og 7 dage før udløb: én i god tid til at nå at
+// teste varen, og én sidste chance.
+export const PAAMINDELSE_DAGE = [SNART_DAGE, 7];
 
 const MAANEDER = [
   'jan.', 'feb.', 'mar.', 'apr.', 'maj', 'jun.',
@@ -94,4 +98,32 @@ export function formaterBeloeb(beloeb) {
   const [hele, decimaler] = Number(beloeb).toFixed(2).split('.');
   const medPunktum = hele.replace(/\B(?=(\d{3})+(?!\d))/g, '.');
   return decimaler === '00' ? `${medPunktum} kr.` : `${medPunktum},${decimaler} kr.`;
+}
+
+// Alle påmindelser, der ligger ude i fremtiden, med den første øverst.
+// Hver kvittering giver op til to: 30 og 7 dage før udløb, klokken `time`
+// den dag. Er fristen allerede tættere på end 30 dage, kommer kun den
+// sidste - og er den tættere på end 7 dage, kommer ingen. Så viser
+// Frister-skærmen den stadig som "udløber snart".
+export function beregnPaamindelser(kvitteringer, time, nu = new Date()) {
+  const paamindelser = [];
+  for (const kvittering of kvitteringer) {
+    if (!kvittering.udloeber) continue;
+    const udloeber = new Date(kvittering.udloeber);
+    for (const dage of PAAMINDELSE_DAGE) {
+      const dato = new Date(
+        udloeber.getFullYear(),
+        udloeber.getMonth(),
+        udloeber.getDate() - dage,
+        time
+      );
+      if (dato > nu) paamindelser.push({ kvittering, dage, dato });
+    }
+  }
+  return paamindelser.sort((a, b) => a.dato - b.dato);
+}
+
+// "kl. 9.00" - danske klokkeslæt skrives med punktum.
+export function formaterKlokken(time) {
+  return `kl. ${time}.00`;
 }

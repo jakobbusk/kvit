@@ -21,6 +21,7 @@ import {
   doc,
   onSnapshot,
   serverTimestamp,
+  updateDoc,
   writeBatch,
 } from 'firebase/firestore';
 
@@ -30,8 +31,8 @@ import { auth, db } from './firebase';
 const KODE_TEGN = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
 
 // Standardtidspunkt for påmindelser. Ved test af Bilagsmatch foretrak
-// brugeren morgenen frem for kl. 16, og i fase 4 kan det ændres i Profil.
-const STANDARD_PAAMINDELSE_TIME = 9;
+// brugeren morgenen frem for kl. 16, og det kan ændres i Profil.
+export const STANDARD_PAAMINDELSE_TIME = 9;
 
 // Laver en kode på seks tegn til at invitere andre ind i husstanden.
 // Math.random er godt nok til en prototype. Om koden er unik, tjekkes først,
@@ -101,6 +102,12 @@ export async function logUd() {
 
 export async function nulstilAdgangskode(email) {
   await sendPasswordResetEmail(auth, email);
+}
+
+// Gemmer, hvornår på dagen brugeren vil have påmindelser (time 0-23).
+// Ligger i profilen og ikke på telefonen, så valget følger med til en ny telefon.
+export async function gemPaamindelseTime(uid, time) {
+  await updateDoc(doc(db, 'brugere', uid), { paamindelseTime: time });
 }
 
 // Lytter på brugerens profil. Kaldes igen ved hver ændring, og returnerer en

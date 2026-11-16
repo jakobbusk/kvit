@@ -32,6 +32,10 @@ export default StyleSheet.create({
   afstandStor: {
     height: spacing.xl,
   },
+  // Luft under en linje, der ellers ville sidde tæt på det næste.
+  afstandLille: {
+    marginBottom: spacing.md,
+  },
   // Tom liste: centreret indhold med luft over, inde i en FlatList.
   tomListe: {
     alignItems: 'center',
@@ -324,6 +328,11 @@ export default StyleSheet.create({
     fontFamily: fonts.bodyMedium,
     fontSize: type.small,
     color: colors.mintDark,
+  },
+  sektionAntal: {
+    fontFamily: fonts.bodyMedium,
+    fontSize: type.small,
+    color: colors.muted2,
   },
 
   // ---------- Fil på kvitteringen ----------

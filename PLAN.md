@@ -92,11 +92,14 @@ Hver fase slutter med noget, der kan vises og testes.
   Hvert ord skal findes, så "elgiganten mac" rammer præcist
 - Kategorichips viser kun de kategorier, husstanden har kvitteringer i
 
-**Fase 4 – Frister og påmindelser**
-- Frister-skærm sorteret efter udløb
-- Lokale notifikationer (`expo-notifications`) 30 og 7 dage før udløb, på brugerens valgte tidspunkt.
-  Bilagsmatch-testen viste, at faste tidspunkter ikke passer alle
-- Et tryk på notifikationen åbner kvitteringen
+**Fase 4 – Frister og påmindelser** ✅
+- Frister-skærm sorteret efter udløb: udløber snart (≤ 30 dage) / aktive / udløbet
+- Lokale notifikationer (`expo-notifications`) 30 og 7 dage før udløb, på brugerens valgte tidspunkt
+  (kl. 7, 9, 12, 17 eller 20, gemt i profilen). Bilagsmatch-testen viste, at faste tidspunkter ikke passer alle
+- Alle i husstanden får påmindelser om alle husstandens kvitteringer. Hver telefon planlægger dem selv
+  forfra, når listen eller tidspunktet ændrer sig (højst 60 ad gangen pga. iOS' grænse på 64)
+- Appen spørger om lov til notifikationer lige efter den første gemte kvittering, ikke ved opstart
+- Et tryk på notifikationen åbner kvitteringen. "Prøv en påmindelse" i Profil sender en efter 5 sekunder (til test og demo)
 
 **Fase 5 – AI udfylder kvitteringen**
 - Callable function `laesKvittering(filSti)` henter filen fra Storage og sender den til Claude
