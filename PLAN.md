@@ -86,8 +86,11 @@ Hver fase slutter med noget, der kan vises og testes.
 - Liste, detalje, redigér, slet. Fristen beregnes ud fra købsdato + måneder
 - Forsiden viser seneste kvitteringer og næste frister
 
-**Fase 3 – Søgning**
+**Fase 3 – Søgning** ✅
 - Søgefelt og kategorifilter på listen. Filtreringen sker i appen, hvilket er nok til en husstands datamængde
+- Søgningen dækker titel, butik, kategori, noter, beløb ("8999" og "8.999") og købsdato ("15. nov." og "2026-11-15").
+  Hvert ord skal findes, så "elgiganten mac" rammer præcist
+- Kategorichips viser kun de kategorier, husstanden har kvitteringer i
 
 **Fase 4 – Frister og påmindelser**
 - Frister-skærm sorteret efter udløb

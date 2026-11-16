@@ -379,6 +379,58 @@ export default StyleSheet.create({
     backgroundColor: colors.white,
   },
 
+  // ---------- Søgning og filter på kvitteringslisten ----------
+  soegeRaekke: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.sm,
+    marginBottom: spacing.md,
+  },
+  soegeFelt: {
+    flex: 1,
+    backgroundColor: colors.white,
+    borderWidth: 1,
+    borderColor: colors.line,
+    borderRadius: radius.pill,
+    paddingHorizontal: spacing.lg,
+    paddingVertical: 12,
+    fontFamily: fonts.body,
+    fontSize: type.body,
+    color: colors.ink,
+  },
+  ryd: {
+    paddingHorizontal: spacing.md,
+    paddingVertical: 12,
+    borderRadius: radius.pill,
+    borderWidth: 1,
+    borderColor: colors.line,
+  },
+  rydPressed: {
+    borderColor: colors.ink,
+  },
+  rydTekst: {
+    fontFamily: fonts.bodyMedium,
+    fontSize: type.small,
+    color: colors.ink,
+  },
+  // Chipsene ruller vandret helt ud til skærmkanten i stedet for at stoppe
+  // ved containerens margen. flexGrow: 0 holder rækken i sin egen højde.
+  filterRulle: {
+    flexGrow: 0,
+    marginHorizontal: -spacing.lg,
+    marginBottom: spacing.md,
+  },
+  filterRaekke: {
+    gap: spacing.sm,
+    paddingHorizontal: spacing.lg,
+  },
+  soegeResultat: {
+    fontFamily: fonts.body,
+    fontSize: type.small,
+    color: colors.muted2,
+    marginBottom: spacing.md,
+  },
+
   // ---------- Beregnet frist i formularen ----------
   fristBoks: {
     backgroundColor: colors.mintSoft,
