@@ -71,6 +71,12 @@ export async function uploadFil(husstandId, fil) {
   return { filUrl, filSti, filType: erPdf ? 'pdf' : 'billede' };
 }
 
+// Sletter en fil, der er uploadet, men ikke blev brugt - fx når brugeren
+// vælger et andet billede, efter AI'en har læst det første.
+export async function sletFil(filSti) {
+  await deleteObject(ref(storage, filSti));
+}
+
 // Gør formularens felter klar til databasen og beregner fristen.
 function tilDokument(felter) {
   const udloeber = beregnUdloeb(
@@ -99,8 +105,9 @@ export async function gemKvittering(husstandId, uid, felter, fil) {
     filUrl: fil?.filUrl ?? null,
     filSti: fil?.filSti ?? null,
     filType: fil?.filType ?? null,
-    // Sættes til true i fase 5, når AI'en har udfyldt felterne.
-    aiForeslaaet: false,
+    // true, når AI'en har udfyldt felterne og brugeren har gemt dem. Gør
+    // det muligt at tælle, hvor mange kvitteringer AI'en hjælper med.
+    aiForeslaaet: Boolean(felter.aiForeslaaet),
     tilfoejetAf: uid,
     oprettet: serverTimestamp(),
   };

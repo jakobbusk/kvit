@@ -101,11 +101,17 @@ Hver fase slutter med noget, der kan vises og testes.
 - Appen spørger om lov til notifikationer lige efter den første gemte kvittering, ikke ved opstart
 - Et tryk på notifikationen åbner kvitteringen. "Prøv en påmindelse" i Profil sender en efter 5 sekunder (til test og demo)
 
-**Fase 5 – AI udfylder kvitteringen**
+**Fase 5 – AI udfylder kvitteringen** ✅
 - Callable function `laesKvittering(filSti)` henter filen fra Storage og sender den til Claude
-- Svaret er struktureret JSON: titel, butik, dato, beløb, kategori og forslag til producentgaranti
-- Brugeren ser forslaget på Bekræft-skærmen og retter før gem. AI'en gemmer aldrig selv
-- Log tid og token-forbrug pr. kvittering, så budgettet bygger på rigtige tal
+  (Claude Opus 5.5, effort `low`). Funktionen tjekker, at brugeren er medlem af husstanden
+- Svaret er struktureret JSON (structured outputs): titel, butik, dato, beløb, kategori og forslag til
+  producentgaranti med en kort begrundelse. Ligner filen ikke en kvittering, siger AI'en det
+- Filen uploades, så snart den er valgt, og Tilføj-formularen fungerer som Bekræft-skærm: felterne
+  udfyldes, begrundelsen for garantien vises, og brugeren retter før gem. AI'en gemmer aldrig selv,
+  og felter, brugeren selv har skrevet i, overskrives ikke
+- Tid og token-forbrug logges pr. kvittering i Firestore-samlingen `aiForbrug` (kun læsbar fra konsollen),
+  så budgettet bygger på rigtige tal. Kvitteringer gemt med AI-hjælp får `aiForeslaaet: true`
+- Nøglen ligger i Firebase Secrets (`ANTHROPIC_API_KEY`) og aldrig i appen eller git
 
 **Fase 6 – Husstandsdeling**
 - Invitationskode på Profil. Callable function `tilmeldHusstand(kode)` tilføjer brugeren

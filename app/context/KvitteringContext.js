@@ -17,6 +17,7 @@ import {
   gemKvittering,
   opdaterKvittering,
   sletKvittering,
+  sletFil,
   uploadFil,
 } from '../services/kvitteringer';
 import { planlaegPaamindelser, fjernPaamindelser } from '../services/paamindelser';
@@ -89,10 +90,21 @@ export function KvitteringProvider({ children }) {
       .sort((a, b) => a.udloeber - b.udloeber);
   }, [kvitteringer]);
 
-  // Uploader filen først, så kvitteringen aldrig gemmes med en fil,
-  // der ikke findes.
+  // Uploader filen med det samme, så AI'en kan læse den, før kvitteringen
+  // er gemt. Returnerer { filUrl, filSti, filType }.
+  async function forberedFil(fil) {
+    return uploadFil(husstandId, fil);
+  }
+
+  // Fjerner en uploadet fil, som alligevel ikke blev brugt.
+  async function fjernUbrugtFil(filSti) {
+    await sletFil(filSti).catch(() => {});
+  }
+
+  // Uploader filen først, så kvitteringen aldrig gemmes med en fil, der
+  // ikke findes. Er filen allerede uploadet (har den filSti), bruges den.
   async function tilfoejKvittering(felter, fil) {
-    const gemtFil = fil ? await uploadFil(husstandId, fil) : null;
+    const gemtFil = fil?.filSti ? fil : fil ? await uploadFil(husstandId, fil) : null;
     return gemKvittering(husstandId, bruger.uid, felter, gemtFil);
   }
 
@@ -119,6 +131,8 @@ export function KvitteringProvider({ children }) {
         opdaterPaamindelser,
         indlaest,
         fejl,
+        forberedFil,
+        fjernUbrugtFil,
         tilfoejKvittering,
         redigerKvittering,
         fjernKvittering,

@@ -4,11 +4,13 @@
 // Samme skærm bruges til begge dele: under fanen "Tilføj" er den tom, og
 // åbnes den fra en kvittering med { id }, er felterne udfyldt på forhånd.
 //
-// I fase 2 udfylder brugeren felterne selv. Billedet kommer alligevel først,
-// fordi det var den rækkefølge, der virkede i Bilagsmatch: i fase 5 læser
-// AI'en billedet og udfylder felterne, og så skal flowet ikke vendes om igen.
+// Billedet kommer først, fordi det var den rækkefølge, der virkede i
+// Bilagsmatch. Ved en ny kvittering uploades filen med det samme, og Kvits AI
+// (Claude via Cloud Functions) udfylder felterne. Formularen fungerer derefter
+// som bekræftelse: brugeren ser forslaget, retter og gemmer selv.
+// AI'en gemmer aldrig noget af sig selv.
 
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import {
   View,
   Text,
@@ -36,6 +38,7 @@ import {
 } from '../services/frister';
 import { fejlTekst } from '../services/bruger';
 import { bedOmTilladelse } from '../services/paamindelser';
+import { laesKvittering } from '../services/ai';
 import styles from '../styles/styles';
 import { colors } from '../styles/theme';
 
@@ -49,8 +52,14 @@ const GARANTI_VALG = [
 ];
 
 export default function TilfoejScreen({ navigation, route }) {
-  const { tilfoejKvittering, redigerKvittering, findKvittering, opdaterPaamindelser } =
-    useKvitteringer();
+  const {
+    tilfoejKvittering,
+    redigerKvittering,
+    findKvittering,
+    opdaterPaamindelser,
+    forberedFil,
+    fjernUbrugtFil,
+  } = useKvitteringer();
 
   // Findes der et id, rettes en eksisterende kvittering.
   const redigerId = route.params?.id;
@@ -65,6 +74,16 @@ export default function TilfoejScreen({ navigation, route }) {
   const [garantiMaaneder, setGarantiMaaneder] = useState(0);
   const [noter, setNoter] = useState('');
   const [gemmer, setGemmer] = useState(false);
+
+  // AI-aflæsning af en ny kvittering:
+  // null | 'laeser' | 'udfyldt' | 'ikkeKvittering' | 'fejl'
+  const [aiStatus, setAiStatus] = useState(null);
+  const [aiForslag, setAiForslag] = useState(null);
+  // Filen, når den er uploadet: { filUrl, filSti, filType }.
+  const [uploadet, setUploadet] = useState(null);
+  // Tæller op for hver ny fil, så svaret på en gammel fil ignoreres, hvis
+  // brugeren har nået at vælge en anden imens.
+  const laesningNr = useRef(0);
 
   // Udfyld felterne, når en eksisterende kvittering åbnes.
   useEffect(() => {
@@ -81,6 +100,10 @@ export default function TilfoejScreen({ navigation, route }) {
   }, [redigerId]);
 
   function nulstil() {
+    laesningNr.current += 1;
+    setAiStatus(null);
+    setAiForslag(null);
+    setUploadet(null);
     setFil(null);
     setTitel('');
     setButik('');
@@ -102,7 +125,7 @@ export default function TilfoejScreen({ navigation, route }) {
     const resultat = await ImagePicker.launchCameraAsync({ quality: 0.6 });
     if (resultat.canceled) return;
     const billede = resultat.assets[0];
-    setFil({ uri: billede.uri, mimeType: billede.mimeType || 'image/jpeg' });
+    nyFilValgt({ uri: billede.uri, mimeType: billede.mimeType || 'image/jpeg' });
   }
 
   // Kvitteringen er ofte allerede fotograferet, modtaget som skærmbillede
@@ -124,7 +147,7 @@ export default function TilfoejScreen({ navigation, route }) {
     });
     if (resultat.canceled) return;
     const billede = resultat.assets[0];
-    setFil({ uri: billede.uri, mimeType: billede.mimeType || 'image/jpeg' });
+    nyFilValgt({ uri: billede.uri, mimeType: billede.mimeType || 'image/jpeg' });
   }
 
   async function vaelgFraFiler() {
@@ -135,7 +158,80 @@ export default function TilfoejScreen({ navigation, route }) {
     if (resultat.canceled) return;
 
     const valgt = resultat.assets[0];
-    setFil({ uri: valgt.uri, mimeType: valgt.mimeType || 'image/jpeg', navn: valgt.name });
+    nyFilValgt({ uri: valgt.uri, mimeType: valgt.mimeType || 'image/jpeg', navn: valgt.name });
+  }
+
+  // Ved en ny kvittering uploades filen med det samme og læses af AI'en.
+  // Ved rettelser uploades en ny fil først, når der trykkes gem - som før.
+  async function nyFilValgt(nyFil) {
+    setFil(nyFil);
+    if (eksisterende) return;
+
+    const nr = ++laesningNr.current;
+    // Den forrige fil blev aldrig brugt, så den skal ikke ligge i Storage.
+    if (uploadet) fjernUbrugtFil(uploadet.filSti);
+    setUploadet(null);
+    setAiForslag(null);
+    setAiStatus('laeser');
+
+    try {
+      const gemt = await forberedFil(nyFil);
+      if (nr !== laesningNr.current) {
+        fjernUbrugtFil(gemt.filSti);
+        return;
+      }
+      setUploadet(gemt);
+
+      const forslag = await laesKvittering(gemt.filSti);
+      if (nr !== laesningNr.current) return;
+
+      if (!forslag.erKvittering) {
+        setAiStatus('ikkeKvittering');
+        return;
+      }
+      udfyldFraForslag(forslag);
+      setAiForslag(forslag);
+      setAiStatus('udfyldt');
+    } catch (fejl) {
+      if (nr !== laesningNr.current) return;
+      console.warn('AI-aflæsning fejlede', fejl?.code, fejl?.message);
+      setAiStatus('fejl');
+    }
+  }
+
+  // Lægger AI'ens forslag ind i felterne. Et felt, brugeren selv har
+  // skrevet i, overskrives ikke - kun tomme felter, standardværdier og
+  // værdier fra et tidligere forslag.
+  function udfyldFraForslag(forslag) {
+    const forrige = aiForslag ?? {};
+    const idag = datoTilTekst(new Date());
+    const uroert = (nu, standard, forrigeVaerdi) =>
+      nu === standard || (forrigeVaerdi != null && nu === forrigeVaerdi);
+
+    if (forslag.titel) {
+      setTitel((nu) => (uroert(nu, '', forrige.titel) ? forslag.titel : nu));
+    }
+    if (forslag.butik) {
+      setButik((nu) => (uroert(nu, '', forrige.butik) ? forslag.butik : nu));
+    }
+    if (forslag.beloeb != null) {
+      const tekst = String(forslag.beloeb).replace('.', ',');
+      const forrigeTekst = forrige.beloeb != null ? String(forrige.beloeb).replace('.', ',') : null;
+      setBeloeb((nu) => (uroert(nu, '', forrigeTekst) ? tekst : nu));
+    }
+    // Datoen bruges kun, hvis den er gyldig og ikke ligger i fremtiden.
+    const dato = forslag.koebsdato ? tekstTilDato(forslag.koebsdato) : null;
+    if (dato && dato <= new Date()) {
+      setDato((nu) => (uroert(nu, idag, forrige.koebsdato) ? forslag.koebsdato : nu));
+    }
+    if (KATEGORIER.includes(forslag.kategori)) {
+      setKategori((nu) => (uroert(nu, null, forrige.kategori) ? forslag.kategori : nu));
+    }
+    if (GARANTI_VALG.some((valg) => valg.maaneder === forslag.garantiMaaneder)) {
+      setGarantiMaaneder((nu) =>
+        uroert(nu, 0, forrige.garantiMaaneder) ? forslag.garantiMaaneder : nu
+      );
+    }
   }
 
   async function gem() {
@@ -169,6 +265,7 @@ export default function TilfoejScreen({ navigation, route }) {
       reklamationMaaneder: REKLAMATIONSRET_MAANEDER,
       garantiMaaneder,
       noter: noter.trim(),
+      aiForeslaaet: aiStatus === 'udfyldt',
     };
 
     setGemmer(true);
@@ -177,7 +274,8 @@ export default function TilfoejScreen({ navigation, route }) {
         await redigerKvittering(eksisterende, felter, fil);
         navigation.goBack();
       } else {
-        const id = await tilfoejKvittering(felter, fil);
+        // Er filen allerede uploadet til AI'en, genbruges den.
+        const id = await tilfoejKvittering(felter, uploadet ?? fil);
         nulstil();
         navigation.navigate('KvitteringDetalje', { id });
 
@@ -258,6 +356,34 @@ export default function TilfoejScreen({ navigation, route }) {
             <Text style={styles.knapSekundaerTekst}>Vælg fil</Text>
           </Pressable>
         </View>
+
+        {aiStatus === 'laeser' && (
+          <View style={[styles.fristBoks, styles.aiRaekke]}>
+            <ActivityIndicator color={colors.mintDark} />
+            <Text style={styles.fristBoksTekst}>Kvit læser kvitteringen …</Text>
+          </View>
+        )}
+        {aiStatus === 'udfyldt' && (
+          <View style={styles.fristBoks}>
+            <Text style={styles.fristBoksTekst}>
+              Kvit har udfyldt felterne. Tjek dem, før du gemmer.
+            </Text>
+            {aiForslag?.garantiBegrundelse ? (
+              <Text style={[styles.kortMeta, styles.aiBegrundelse]}>
+                Garanti: {aiForslag.garantiBegrundelse}
+              </Text>
+            ) : null}
+          </View>
+        )}
+        {(aiStatus === 'fejl' || aiStatus === 'ikkeKvittering') && (
+          <View style={[styles.fristBoks, styles.advarselBoks]}>
+            <Text style={styles.advarselTekst}>
+              {aiStatus === 'fejl'
+                ? 'Kvit kunne ikke læse kvitteringen. Udfyld felterne selv.'
+                : 'Det ligner ikke en kvittering. Udfyld felterne selv, eller vælg en anden fil.'}
+            </Text>
+          </View>
+        )}
 
         <Text style={styles.label}>Hvad har du købt?</Text>
         <TextInput
@@ -360,10 +486,11 @@ export default function TilfoejScreen({ navigation, route }) {
           style={({ pressed }) => [
             styles.knapPrimaer,
             pressed && styles.knapPrimaerPressed,
-            gemmer && styles.knapDeaktiveret,
+            (gemmer || aiStatus === 'laeser') && styles.knapDeaktiveret,
           ]}
           onPress={gem}
-          disabled={gemmer}
+          // Mens AI'en læser, er filen måske ikke uploadet endnu.
+          disabled={gemmer || aiStatus === 'laeser'}
         >
           {gemmer ? (
             <ActivityIndicator color={colors.white} />

@@ -29,11 +29,12 @@ app/                       Expo-appen
   services/kvitteringer.js kvitteringer i Firestore og filer i Storage
   services/frister.js      beregning af reklamationsret, garanti, datoer og hvornår der skal mindes om hvad
   services/paamindelser.js lokale notifikationer om frister (expo-notifications)
+  services/ai.js           kald til Kvits AI (Cloud Function laesKvittering)
   screens/                 én fil pr. skærm
   components/              små dele, der bruges på flere skærme (kvitteringskort, fristbadge)
   styles/theme.js          design-tokens (farver, fonte, afstande)
   styles/styles.js         al styling
-functions/                 Cloud Functions (AI, Stripe, husstande)
+functions/                 Cloud Functions: laesKvittering (Claude læser kvitteringen), senere Stripe og husstande
 firestore.rules      Sikkerhedsregler for databasen
 storage.rules        Sikkerhedsregler for filer
 firebase.json        Firebase- og emulatoropsætning
@@ -83,6 +84,16 @@ Emulator UI: http://localhost:4000
 
 Nøgler må aldrig committes. `app/.env` indeholder kun Firebase' offentlige web-config.
 Claude- og Stripe-nøgler gemmes som Firebase Secrets og bruges kun i `functions/`.
+
+Claude-nøglen sættes én gang (værdien indtastes skjult i terminalen), og derefter deployes functions:
+
+```bash
+npx firebase functions:secrets:set ANTHROPIC_API_KEY --project kvit-appen
+```
+
+```bash
+npm run deploy:functions
+```
 
 ## Hvem har kodet hvad
 

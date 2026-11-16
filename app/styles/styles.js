@@ -447,6 +447,23 @@ export default StyleSheet.create({
     padding: spacing.md,
     marginTop: spacing.sm,
   },
+  // AI-status under billedet på Tilføj-skærmen.
+  aiRaekke: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.sm,
+  },
+  aiBegrundelse: {
+    marginTop: spacing.xs,
+  },
+  advarselBoks: {
+    backgroundColor: colors.advarselSoft,
+  },
+  advarselTekst: {
+    fontFamily: fonts.body,
+    fontSize: type.small,
+    color: colors.advarsel,
+  },
   fristBoksTekst: {
     fontFamily: fonts.body,
     fontSize: type.small,
