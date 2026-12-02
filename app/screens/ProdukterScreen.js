@@ -15,7 +15,7 @@
 // KvitteringContext, så det er hurtigere end en ny forespørgsel og kræver
 // ingen indeks. Firestore kan heller ikke søge på dele af en tekst.
 
-import { useCallback, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   View,
   Text,
@@ -84,17 +84,32 @@ function iSektioner(produkter) {
   udloebne.sort((a, b) => b.udloeber - a.udloeber);
 
   return [
-    { titel: 'Udløber snart', data: snart },
-    { titel: 'Aktive', data: aktive },
-    { titel: 'Udløbet', data: udloebne },
+    { status: 'snart', titel: 'Udløber snart', data: snart },
+    { status: 'aktiv', titel: 'Aktive', data: aktive },
+    { status: 'udloebet', titel: 'Udløbet', data: udloebne },
   ].filter((sektion) => sektion.data.length > 0);
 }
 
-export default function ProdukterScreen({ navigation }) {
+// Navnet på gruppen, når listen er filtreret fra et af tallene på forsiden.
+const STATUS_TITEL = { snart: 'Udløber snart', aktiv: 'Aktive', udloebet: 'Udløbet' };
+
+export default function ProdukterScreen({ navigation, route }) {
   const { produkter, indlaest, fejl, paamindelseTime } = useKvitteringer();
   const [soegning, setSoegning] = useState('');
   const [valgtKategori, setValgtKategori] = useState(null);
   const [tilladelse, setTilladelse] = useState(null);
+  // Én af de tre grupper, når man kommer fra et tal på forsiden.
+  const [valgtStatus, setValgtStatus] = useState(null);
+
+  // Forsiden sender gruppen med som parameter ('alle' fjerner filteret).
+  // Den flyttes over i state og ryddes, så filteret ikke kommer igen, næste
+  // gang man trykker på fanen.
+  const statusFraForsiden = route.params?.status;
+  useEffect(() => {
+    if (!statusFraForsiden) return;
+    setValgtStatus(statusFraForsiden === 'alle' ? null : statusFraForsiden);
+    navigation.setParams({ status: undefined });
+  }, [statusFraForsiden, navigation]);
 
   // Tjekkes, hver gang fanen vises, fordi brugeren kan have slået
   // notifikationer til eller fra i Profil eller i telefonens Indstillinger.
@@ -127,12 +142,17 @@ export default function ProdukterScreen({ navigation }) {
     });
   }, [produkter, soegning, aktivKategori]);
 
-  const sektioner = useMemo(() => iSektioner(resultater), [resultater]);
-  const filtreret = soegning.trim().length > 0 || aktivKategori !== null;
+  const sektioner = useMemo(() => {
+    const alle = iSektioner(resultater);
+    return valgtStatus ? alle.filter((s) => s.status === valgtStatus) : alle;
+  }, [resultater, valgtStatus]);
+  const antalViste = sektioner.reduce((sum, s) => sum + s.data.length, 0);
+  const filtreret = soegning.trim().length > 0 || aktivKategori !== null || valgtStatus !== null;
 
   function rydFiltre() {
     setSoegning('');
     setValgtKategori(null);
+    setValgtStatus(null);
   }
 
   if (!indlaest) {
@@ -240,7 +260,15 @@ export default function ProdukterScreen({ navigation }) {
         ListHeaderComponent={
           filtreret ? (
             <Text style={styles.soegeResultat}>
-              {resultater.length} af {produkter.length} produkter
+              {antalViste} af {produkter.length} produkter
+              {valgtStatus && (
+                <>
+                  {` · ${STATUS_TITEL[valgtStatus]} · `}
+                  <Text style={styles.sektionLink} onPress={() => setValgtStatus(null)}>
+                    Vis alle
+                  </Text>
+                </>
+              )}
             </Text>
           ) : tilladelse === 'tilladt' ? (
             <Text style={styles.soegeResultat}>

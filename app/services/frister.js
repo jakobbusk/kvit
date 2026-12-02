@@ -183,3 +183,57 @@ export function beregnPaamindelser(kvitteringer, time, nu = new Date()) {
 export function formaterKlokken(time) {
   return `kl. ${time}.00`;
 }
+
+// ---------- Forsiden ----------
+
+// Hvor langt der er til fristen, i den enhed der er nemmest at forholde sig
+// til: dage den første måned, så måneder og til sidst år.
+export function tidTil(udloeber) {
+  const dage = dageTil(udloeber);
+  if (dage < 0) return 'Udløbet';
+  if (dage === 0) return 'I dag';
+  if (dage === 1) return 'I morgen';
+  if (dage <= SNART_DAGE) return `Om ${dage} dage`;
+  const maaneder = Math.round(dage / 30.4);
+  if (maaneder < 12) return `Om ${maaneder} ${maaneder === 1 ? 'måned' : 'måneder'}`;
+  const aar = Math.round(dage / 365);
+  return `Om ${aar} år`;
+}
+
+// Datoen delt i dag og måned til tidslinjen: { dag: '28.', maaned: 'dec.' }.
+// Året kommer kun med, når det ikke er i år, fx 'mar. 27'.
+export function tidslinjeDato(dato) {
+  const d = new Date(dato);
+  const iAar = d.getFullYear() === new Date().getFullYear();
+  const maaned = MAANEDER[d.getMonth()];
+  return {
+    dag: `${d.getDate()}.`,
+    maaned: iAar ? maaned : `${maaned} ${String(d.getFullYear()).slice(2)}`,
+  };
+}
+
+// "I dag", "I går" eller "18. nov." - til husstandens seneste aktivitet.
+export function hvornaar(dato) {
+  const dage = -dageTil(dato);
+  if (dage <= 0) return 'I dag';
+  if (dage === 1) return 'I går';
+  const d = new Date(dato);
+  return d.getFullYear() === new Date().getFullYear()
+    ? `${d.getDate()}. ${MAANEDER[d.getMonth()]}`
+    : formaterDato(d);
+}
+
+// Samler de kommende frister, så produkter fra samme kvittering, der
+// udløber samme dag, står som én linje på tidslinjen - ligesom påmindelserne.
+// Rækkefølgen bevares, så den første frist stadig står øverst.
+export function fristGrupper(frister) {
+  const grupper = new Map();
+  for (const produkt of frister) {
+    const noegle = `${produkt.kvittering.id}-${datoTilTekst(produkt.udloeber)}`;
+    if (!grupper.has(noegle)) {
+      grupper.set(noegle, { noegle, kvittering: produkt.kvittering, udloeber: produkt.udloeber, produkter: [] });
+    }
+    grupper.get(noegle).produkter.push(produkt);
+  }
+  return [...grupper.values()];
+}

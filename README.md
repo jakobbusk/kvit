@@ -29,14 +29,15 @@ app/                       Expo-appen
   services/kvitteringer.js kvitteringer i Firestore og filer i Storage
   services/frister.js      beregning af reklamationsret, garanti, datoer og hvornår der skal mindes om hvad
   services/paamindelser.js lokale notifikationer om frister (expo-notifications)
-  services/ai.js           kald til Kvits AI (Cloud Function laesKvittering)
+  services/ai.js           kald til Kvits AI (Cloud Functions laesKvittering og spoergKvit)
   screens/                 én fil pr. skærm
   components/              små dele, der bruges på flere skærme: produktkort, fristbadge, husstandskort,
                            produktfelter, månedsvalg og popups (vælg linjer, "Speciel …")
   styles/theme.js          design-tokens (farver, fonte, afstande)
   styles/styles.js         al styling
 functions/                 Cloud Functions: laesKvittering (Claude læser kvitteringen), opretHusstand,
-                           tilmeldHusstand, forladHusstand og flytFil (fælles husstand), senere Stripe
+                           tilmeldHusstand, forladHusstand og flytFil (fælles husstand), spoergKvit
+                           (Spørg Kvit), senere Stripe
 firestore.rules      Sikkerhedsregler for databasen
 storage.rules        Sikkerhedsregler for filer
 firebase.json        Firebase- og emulatoropsætning

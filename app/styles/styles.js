@@ -574,6 +574,83 @@ export default StyleSheet.create({
     flex: 1,
   },
 
+  // ---------- Spørg Kvit ----------
+  // Beskeder som bobler: brugerens til højre i ink, Kvits til venstre i hvid.
+  boble: {
+    borderRadius: radius.card,
+    paddingHorizontal: spacing.lg,
+    paddingVertical: spacing.md,
+    marginBottom: spacing.sm,
+    maxWidth: '88%',
+  },
+  bobleBruger: {
+    alignSelf: 'flex-end',
+    backgroundColor: colors.ink,
+    marginTop: spacing.md,
+  },
+  bobleKvit: {
+    alignSelf: 'flex-start',
+    backgroundColor: colors.white,
+    borderWidth: 1,
+    borderColor: colors.line,
+  },
+  bobleTekstBruger: {
+    fontFamily: fonts.body,
+    fontSize: type.body,
+    lineHeight: 22,
+    color: colors.white,
+  },
+  bobleTekstKvit: {
+    fontFamily: fonts.body,
+    fontSize: type.body,
+    lineHeight: 22,
+    color: colors.ink,
+  },
+  // Kvits svar med produktkortene under, fra venstre kant.
+  kvitSvar: {
+    marginTop: spacing.sm,
+  },
+  // Forslag på den tomme skærm.
+  forslag: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.sm,
+    backgroundColor: colors.white,
+    borderWidth: 1,
+    borderColor: colors.line,
+    borderRadius: radius.card,
+    paddingHorizontal: spacing.lg,
+    paddingVertical: spacing.md,
+    marginBottom: spacing.sm,
+  },
+  // Feltet og send-knappen nederst.
+  spoergRaekke: {
+    flexDirection: 'row',
+    alignItems: 'flex-end',
+    gap: spacing.sm,
+    paddingHorizontal: spacing.lg,
+    paddingVertical: spacing.sm,
+    borderTopWidth: 1,
+    borderTopColor: colors.line,
+    backgroundColor: colors.page,
+  },
+  spoergFelt: {
+    maxHeight: 120,
+    paddingTop: 12,
+  },
+  sendKnap: {
+    width: 46,
+    height: 46,
+    borderRadius: radius.pill,
+    backgroundColor: colors.ink,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  headerKnapHoejre: {
+    marginRight: spacing.lg,
+    color: colors.mintDark,
+  },
+
   // ---------- Pladsholder for skærme i senere faser ----------
   pladsholderFase: {
     fontFamily: fonts.bodySemi,
@@ -588,5 +665,191 @@ export default StyleSheet.create({
     fontSize: type.body,
     color: colors.muted,
     textAlign: 'center',
+  },
+
+  // ---------- Forsiden som dashboard ----------
+  // Spørgefeltet øverst: samme pille-form som søgefeltet, med send-knappen
+  // inde i feltet, så det ligner Spørg Kvit-fanen.
+  forsideSpoerg: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.sm,
+    backgroundColor: colors.white,
+    borderWidth: 1,
+    borderColor: colors.line,
+    borderRadius: radius.pill,
+    paddingLeft: spacing.lg,
+    paddingRight: 6,
+    paddingVertical: 6,
+    marginTop: spacing.md,
+    marginBottom: spacing.md,
+  },
+  forsideSpoergFelt: {
+    flex: 1,
+    fontFamily: fonts.body,
+    fontSize: type.body,
+    color: colors.ink,
+    paddingVertical: spacing.sm,
+  },
+  forsideSendKnap: {
+    width: 40,
+    height: 40,
+    borderRadius: radius.pill,
+    backgroundColor: colors.ink,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  chipTekst: {
+    fontFamily: fonts.body,
+    fontSize: type.small,
+    color: colors.ink,
+  },
+
+  // De tre tal. Fladerne bruger de samme bløde farver som fristbadgen, så
+  // rav altid betyder "udløber snart".
+  statusRaekke: {
+    flexDirection: 'row',
+    gap: spacing.sm,
+    marginTop: spacing.sm,
+  },
+  statusFelt: {
+    flex: 1,
+    borderRadius: radius.card,
+    paddingHorizontal: spacing.md,
+    paddingVertical: 14,
+    borderWidth: 1,
+    borderColor: 'transparent',
+  },
+  statusFeltPressed: {
+    borderColor: colors.ink,
+  },
+  statusSnart: {
+    backgroundColor: colors.advarselSoft,
+  },
+  statusAktiv: {
+    backgroundColor: colors.mintSoft,
+  },
+  statusUdloebet: {
+    backgroundColor: colors.pageAlt,
+  },
+  statusTal: {
+    fontFamily: fonts.display,
+    fontSize: type.display,
+    color: colors.ink,
+  },
+  statusTekst: {
+    fontFamily: fonts.bodyMedium,
+    fontSize: type.small,
+    marginTop: 2,
+  },
+  statusTekstSnart: {
+    color: colors.advarsel,
+  },
+  statusTekstAktiv: {
+    color: colors.mintDark,
+  },
+  statusTekstUdloebet: {
+    color: colors.muted,
+  },
+
+  // Tidslinjen: dato til venstre, en prik på en lodret streg og produktet til
+  // højre. Strækningen mellem prikkerne viser, at fristerne kommer i rækkefølge.
+  tidslinjeRaekke: {
+    flexDirection: 'row',
+    gap: spacing.md,
+    minHeight: 64,
+  },
+  tidslinjePressed: {
+    opacity: 0.6,
+  },
+  tidslinjeDato: {
+    width: 52,
+    paddingTop: 2,
+  },
+  tidslinjeDag: {
+    fontFamily: fonts.bodySemi,
+    fontSize: type.body,
+    color: colors.ink,
+  },
+  tidslinjeMaaned: {
+    fontFamily: fonts.body,
+    fontSize: type.small,
+    color: colors.muted,
+  },
+  tidslinjeSpor: {
+    width: 12,
+    alignItems: 'center',
+  },
+  tidslinjePrik: {
+    width: 12,
+    height: 12,
+    borderRadius: radius.pill,
+    backgroundColor: colors.mint,
+    marginTop: 6,
+  },
+  tidslinjePrikSnart: {
+    backgroundColor: colors.advarsel,
+  },
+  tidslinjePrikTom: {
+    width: 12,
+    height: 12,
+    borderRadius: radius.pill,
+    borderWidth: 1,
+    borderColor: colors.line,
+    marginTop: 4,
+  },
+  tidslinjeStreg: {
+    flex: 1,
+    width: 1,
+    backgroundColor: colors.line,
+  },
+  tidslinjeIndhold: {
+    flex: 1,
+    paddingBottom: spacing.lg,
+  },
+  tidslinjeMeta: {
+    fontFamily: fonts.body,
+    fontSize: type.small,
+    color: colors.muted,
+    marginTop: 2,
+  },
+  tidslinjeMetaSnart: {
+    fontFamily: fonts.bodyMedium,
+    color: colors.advarsel,
+  },
+
+  // Husstandens seneste kvitteringer: hvem, hvad og hvornår.
+  aktivitetRaekke: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.md,
+    paddingVertical: 10,
+  },
+  aktivitetSkille: {
+    borderBottomWidth: 1,
+    borderBottomColor: colors.line,
+  },
+  avatar: {
+    width: 36,
+    height: 36,
+    borderRadius: radius.pill,
+    backgroundColor: colors.pageAlt,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  avatarAnden: {
+    backgroundColor: colors.mintSoft,
+  },
+  avatarTekst: {
+    fontFamily: fonts.bodySemi,
+    fontSize: type.small,
+    color: colors.ink,
+  },
+  aktivitetTekst: {
+    flex: 1,
+  },
+  aktivitetNavn: {
+    fontFamily: fonts.bodyMedium,
+    color: colors.ink,
   },
 });

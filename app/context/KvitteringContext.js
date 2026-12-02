@@ -76,14 +76,17 @@ export function KvitteringProvider({ children }) {
   const indlaest = Boolean(husstandId && pr[husstandId] && (!faellesId || pr[faellesId]));
 
   // Én samlet liste, nyeste køb først. delt = ligger i den fælles husstand.
-  const kvitteringer = useMemo(
-    () =>
-      Object.values(pr)
-        .flat()
-        .map((k) => ({ ...k, delt: k.husstandId === faellesId }))
-        .sort((a, b) => (b.koebsdato ?? 0) - (a.koebsdato ?? 0)),
-    [pr, faellesId]
-  );
+  //
+  // Hver kvittering tages kun med én gang. Når en kvittering flyttes mellem
+  // den private og den fælles husstand, skrives den nyt sted, før den slettes
+  // det gamle - så et øjeblik findes den begge steder med samme id.
+  const kvitteringer = useMemo(() => {
+    const efterId = new Map();
+    for (const k of Object.values(pr).flat()) {
+      if (!efterId.has(k.id)) efterId.set(k.id, { ...k, delt: k.husstandId === faellesId });
+    }
+    return [...efterId.values()].sort((a, b) => (b.koebsdato ?? 0) - (a.koebsdato ?? 0));
+  }, [pr, faellesId]);
 
   // Planlægger påmindelserne forfra. Kaldes også fra Profil og Tilføj lige
   // efter, at brugeren har givet tilladelse til notifikationer.

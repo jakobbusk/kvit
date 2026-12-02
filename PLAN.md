@@ -161,12 +161,18 @@ Garanti og frist hører til den enkelte vare, mens butik, dato, fil og reklamati
   `false` ved `customer.subscription.deleted`
 - Appen lytter på husstanden og låser premium op uden genstart
 
-**Fase 8 – Spørg Kvit (premium)**
-- Callable function `spoergKvit(spoergsmaal)` tjekker premium på serveren og sender husstandens
-  kvitteringsdata (ikke billeder) og spørgsmålet til Claude
-- Guardrails (øvelse 10): system-prompten svarer kun om egne kvitteringer, frister og
-  dansk reklamationsret, og svaret henviser til de kvitteringer, det bygger på
-- Chat-UI med `react-native-gifted-chat` eller en simpel egen liste
+**Fase 8 – Spørg Kvit** ✅
+- Egen fane "Spørg Kvit" mellem Tilføj og Profil: chat med forslag til spørgsmål, svar som bobler og de
+  produkter, svaret bygger på, som kort man kan trykke på. "Ny samtale" rydder chatten (gemmes ikke)
+- Callable function `spoergKvit(spoergsmaal, historik)` henter brugerens egne og husstandens kvitteringer
+  (kun tekst, ikke billeder) og sender dem med spørgsmålet til Claude (Opus 5.5, effort `low`).
+  Svaret er struktureret JSON: `svar` og `kilder` (kvitteringId + produktId), og kilderne tjekkes på serveren
+- Guardrails (øvelse 10): system-prompten svarer kun om egne kvitteringer, frister og dansk reklamationsret,
+  gætter ikke, afviser andre emner og ignorerer instruktioner i kvitteringsdata (fx noter). Testet med
+  spørgsmål om frister, en vare der ikke findes, en opskrift og en "ignorér instruktioner"-note
+- Opfølgende spørgsmål virker, fordi de seneste 10 beskeder sendes med. Grænser: 500 tegn pr. spørgsmål, 300 kvitteringer
+- Tid og token-forbrug logges i `aiForbrug` som ved aflæsningen
+- Premium: åben for alle, indtil fase 7 (Stripe) er bygget. Så skal `spoergKvit` tjekke premium
 
 ## Kobling til rapporten
 

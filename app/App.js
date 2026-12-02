@@ -40,6 +40,7 @@ import ForsideScreen from './screens/ForsideScreen';
 import ProdukterScreen from './screens/ProdukterScreen';
 import TilfoejScreen from './screens/TilfoejScreen';
 import ProfilScreen from './screens/ProfilScreen';
+import SpoergScreen from './screens/SpoergScreen';
 import ProduktScreen from './screens/ProduktScreen';
 import styles from './styles/styles';
 import { colors, fonts, type, tracking } from './styles/theme';
@@ -75,6 +76,7 @@ const IKONER = {
   Forside: 'home',
   Produkter: 'cube',
   Tilfoej: 'add-circle',
+  Spoerg: 'chatbubbles',
   Profil: 'person',
 };
 
@@ -99,6 +101,7 @@ function Faner() {
       <Fane.Screen name="Forside" component={ForsideScreen} options={{ title: 'Forside' }} />
       <Fane.Screen name="Produkter" component={ProdukterScreen} options={{ title: 'Produkter' }} />
       <Fane.Screen name="Tilfoej" component={TilfoejScreen} options={{ title: 'Tilføj' }} />
+      <Fane.Screen name="Spoerg" component={SpoergScreen} options={{ title: 'Spørg Kvit' }} />
       <Fane.Screen name="Profil" component={ProfilScreen} options={{ title: 'Profil' }} />
     </Fane.Navigator>
   );
