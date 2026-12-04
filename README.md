@@ -5,7 +5,7 @@ Brugeren tager et billede af kvitteringen, AI udfylder felterne, og appen minder
 
 Udviklet som eksamensprojekt i *Innovation og ny teknologi* (CBS, E26). Plan og faser: [PLAN.md](PLAN.md).
 
-**Demovideo:** _kommer_
+**Demovideo:** [Se Kvit i brug på YouTube](https://youtube.com/shorts/RUZWeiaehFg)
 
 ## Teknologi
 
@@ -97,17 +97,3 @@ npx firebase functions:secrets:set ANTHROPIC_API_KEY --project kvit-appen
 ```bash
 npm run deploy:functions
 ```
-
-## Hvem har kodet hvad
-
-| Del | Ansvarlig |
-|---|---|
-| Fase 0 – opsætning | |
-| Fase 1 – login og husstand | |
-| Fase 2 – kvitteringer | |
-| Fase 3 – søgning | |
-| Fase 4 – frister og påmindelser | |
-| Fase 5 – AI udfylder kvittering | |
-| Fase 6 – husstandsdeling | |
-| Fase 7 – Stripe premium | |
-| Fase 8 – Spørg Kvit | |
